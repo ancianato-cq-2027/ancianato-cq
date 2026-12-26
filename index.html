@@ -402,7 +402,7 @@ function renderReporte(){
   h+=`<div class="day">`;
   for(const [k,lbl,ph,big] of SEM_F){const v=s[k]||"";h+=`<div class="row" onclick="editSem('${k}')"><div class="ico">${svg(k==="Oraremos por"?"people":k==="Reflexión bíblica"?"book":"star")}</div><div class="tx"><div class="k">${lbl}</div><div class="v ${v?"":"vacio"}">${v?esc(v):VACIO}</div></div><div class="mas">${svg(v?"pen":"plus")}</div></div>`}
   h+=`</div><p class="vhint">Lo demás (predicadores, música, tesorería, logística…) sale de cada culto en «Programa de la semana».</p>`;
-  h+=`<button class="btn main" onclick="exportarReporte('png')">${svg("img")}Descargar imagen del reporte</button><button class="btn sec" onclick="exportarReporte('pdf')">${svg("pdf")}Descargar PDF</button>`;
+  h+=`<button class="btn wa" onclick="elegirFormato('share','exportarReporte')">${svg("wa")}Compartir por WhatsApp</button><button class="btn main" onclick="elegirFormato('download','exportarReporte')">${svg("img")}Descargar</button>`;
   $("#main").innerHTML=h;
 }
 function repWeek(d){const ks=[...weeks().keys()];const i=ks.indexOf(RWEEK)+d;if(i>=0&&i<ks.length)RWEEK=ks[i];render();scrollTo(0,0)}
@@ -466,12 +466,12 @@ async function dibujarReporte(){
   ctx.fillStyle="#fff";ctx.font=`700 24px ${F}`;ctx.textAlign="center";ctx.fillText("Ancianato "+CONFIG.anio+" · "+CONFIG.iglesia,W/2,H-38);ctx.textAlign="left";
   return cv;
 }
-async function exportarReporte(tipo){
+async function exportarReporte(tipo,accion){
   toast("Preparando…");const cv=await dibujarReporte();const nom="Reporte_semana_"+RWEEK;
-  if(tipo==="png"){const blob=await new Promise(r=>cv.toBlob(r,"image/png"));mostrar(blob,nom+".png",cv.toDataURL("image/png"));return}
+  if(tipo==="png"){const blob=await new Promise(r=>cv.toBlob(r,"image/png"));mostrar(blob,nom+".png",cv.toDataURL("image/png"),accion);return}
   try{await cargarJsPDF()}catch(e){toast("No se pudo preparar el PDF. Usa la imagen.");return}
   const {jsPDF}=window.jspdf;const w=612,h=w*cv.height/cv.width;const doc=new jsPDF({unit:"pt",format:[w,h]});doc.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,w,h);
-  mostrar(doc.output("blob"),nom+".pdf",cv.toDataURL("image/png"));
+  mostrar(doc.output("blob"),nom+".pdf",cv.toDataURL("image/png"),accion);
 }
 
 /* ===== Sin conexión: cola de cambios y actualización automática ===== */
@@ -565,7 +565,7 @@ function deptosDe(n){return (DATA.departamentos||[]).filter(d=>(d["Anciano"]||""
 function renderDeptos(){
   const L=DATA.departamentos||[];
   let h="";
-  if(YO){const mis=deptosDe(YO);h+=`<div class="hola"><span>${esc(YO)}, acompañas a:</span><b>${mis.length?esc(mis.join(" y ")):"Ningún departamento asignado"}</b></div>`}
+  if(YO){const mis=deptosDe(YO);h+=`<div class="hola" onclick="elegirYo()" style="cursor:pointer"><span>${esc(YO)}, acompañas a:</span><b>${mis.length?esc(mis.join(" y ")):"Ningún departamento asignado"}</b></div>`}
   if(!L.length){$("#main").innerHTML=h+vacioHTML("Todavía no hay nada para mostrar","Llena la pestaña «Departamentos» de la hoja.");return}
   h+=`<p style="color:var(--suave);margin:0 0 10px;font-size:17px">El anciano mentor se presenta, es parte de la directiva, ora con ellos, valida los planes antes de la junta, atiende lo espiritual y es el enlace con la comisión de ancianos.</p><div class="card" style="padding:0;overflow:hidden">`;
   for(const d of L) h+=`<div class="trow ${YO&&(d["Anciano"]||"").includes(YO)?"now":""}" style="cursor:default"><div class="d"><span>${esc(d["Departamento"])}</span><b>${esc(d["Anciano"]||"Por asignar")}</b>${d["Notas"]?`<span>${esc(d["Notas"])}</span>`:""}</div></div>`;
@@ -732,9 +732,9 @@ function defaultTpl(c){
   return n.includes("Especial")?"Especial":(n[0]||"");
 }
 function savedProg(f){return DATA.programas.filter(x=>x["Fecha"]===f).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0))}
-function tplRows(name){return DATA.plantillas.filter(t=>t["Plantilla"]===name).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0)).map(t=>({Bloque:t["Bloque"]||"",Hora:t["Hora"]||"",Minutos:t["Minutos"]||"",Parte:t["Parte"]||"",Responsable:"",Notas:""}))}
+function tplRows(name){return DATA.plantillas.filter(t=>t["Plantilla"]===name).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0)).map(t=>({Bloque:t["Bloque"]||"",Hora:t["Hora"]||"",Minutos:t["Minutos"]||"",Parte:t["Parte"]||"",Responsable:t["Responsable"]||"",Notas:t["Notas"]||""}))}
 /* Responsables fijos: dedicaciones a los ancianos de turno; oración por las familias a anciano de turno y Hogar y Familia */
-function autoResp(rows,f){const c=culto(f)||{};const t=c["Anciano de turno"]||"Ancianos de turno";return rows.map(r=>{if(r.Responsable)return r;if(/dedicaci/i.test(r.Parte))return {...r,Responsable:t};if(/familias/i.test(r.Parte)&&/oraci/i.test(r.Parte))return {...r,Responsable:t+" y Hogar y Familia"};if(/cierre/i.test(r.Parte)&&/escuela sab/i.test(r.Parte))return {...r,Responsable:"Escuela Sabática"};if(/diezmo/i.test(r.Parte))return {...r,Responsable:"Ministerio de Adoración · Audiovisuales (video)"};return r})}
+function autoResp(rows,f){const c=culto(f)||{};const t=c["Anciano de turno"]||"Ancianos de turno";return rows.map(r=>{if(r.Responsable)return r;if(/dedicaci/i.test(r.Parte))return {...r,Responsable:t};if(/familias/i.test(r.Parte)&&/oraci/i.test(r.Parte))return {...r,Responsable:t+" y Hogar y Familia"};if(/cierre/i.test(r.Parte)&&/escuela sab/i.test(r.Parte))return {...r,Responsable:"Escuela Sabática"};if(/diezmo/i.test(r.Parte))return {...r,Responsable:"Ministerio de Adoración"};if(/probad/i.test(r.Parte))return {...r,Responsable:"Audiovisuales"};return r})}
 /* ===== Vínculos: una sola fuente para cada dato del día ===== */
 function campoDe(r){const p=r.Parte||"",b=r.Bloque||"";
   if(/^predicaci/i.test(p))return "Predicador";
@@ -847,7 +847,7 @@ function renderProg(){
   const evs=(DATA.calendario||[]).filter(e=>e["Fecha"]===PDATE||(e["Hasta"]&&e["Fecha"]<=PDATE&&e["Hasta"]>=PDATE));
   if(evs.length) h+=`<div class="aviso"><b>También este día:</b><br>${evs.map(e=>"• "+esc(e["Actividad"])).join("<br>")}</div>`;
   h+=`<div class="day ${c["Día"]==="Sábado"?"sab":""}">`;
-  for(const f of F.filter(f=>!SAB_ONLY.includes(f)||c["Día"]==="Sábado")){const v=c[f];
+  for(const f of F.filter(f=>f!=="Plataforma"&&(!SAB_ONLY.includes(f)||c["Día"]==="Sábado"))){const v=c[f];
     h+=`<div class="row" onclick="edit('${PDATE}','${f}')"><div class="ico">${svg(ICO[f])}</div><div class="tx"><div class="k">${LBL[f]}</div><div class="v ${v?"":"vacio"}">${v?esc(v):VACIO}</div></div><div class="mas">${svg(v?"pen":"plus")}</div></div>`}
   h+=`</div><div class="sub2">${svg("list")}Orden del culto</div>`;
   h+=`<div class="lbl2 noprint">Tipo de programa</div><select class="big noprint" onchange="cambiarTpl(this.value)">${tplNames().map(t=>`<option ${t===p.tpl?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
@@ -858,9 +858,8 @@ function renderProg(){
       h+=`<div class="part" onclick="editPart(${i})"><div class="hora">${hs[i]!=null?fmtHora(hs[i]).replace(" ","<small>")+"</small>":"—"}</div><div class="p"><b>${esc(x.Parte)}</b><span class="${quienTxt(x)?"":"vacio"}">${quienTxt(x)?esc(quienTxt(x)):"Por asignar"}</span></div><div class="mas" style="color:var(--denim2)">${svg(quienTxt(x)?"pen":"plus")}</div></div>`});
     h+=`</div>`;}
   h+=`<button class="btn sec noprint" onclick="editPart(-1)">${svg("plus")}Agregar una parte</button>
-  <button class="btn main noprint" onclick="exportar('png')">${svg("img")}Descargar imagen</button>
-  <button class="btn main noprint" onclick="exportar('pdf')">${svg("pdf")}Descargar PDF</button>
-  <button class="btn wa noprint" onclick="shareText(progText())">${svg("wa")}Compartir texto por WhatsApp</button>`;
+  <button class="btn wa noprint" onclick="elegirFormato('share','exportar')">${svg("wa")}Compartir por WhatsApp</button>
+  <button class="btn main noprint" onclick="elegirFormato('download','exportar')">${svg("img")}Descargar</button>`;
   $("#main").innerHTML=h; const on=$("#pick .on"); if(on) on.scrollIntoView({inline:"center",block:"nearest"});
 }
 function progMonth_(d){const ms=months(),i=ms.indexOf(PDATE.slice(0,7))+d;if(i<0||i>=ms.length)return;const f=DATA.cultos.find(c=>c["Fecha"].startsWith(ms[i]));if(f)PDATE=f["Fecha"];render()}
@@ -917,89 +916,82 @@ function wrap(ctx,text,maxW){const w=String(text).split(" ");const lines=[];let 
 function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w,y+h,r);ctx.arcTo(x+w,y+h,x,y+h,r);ctx.arcTo(x,y+h,x,y,r);ctx.arcTo(x,y,x+w,y,r);ctx.closePath()}
 async function dibujar(){
   try{await Promise.all(["400","600","700","800"].map(w=>document.fonts.load(w+" 30px 'Noto Sans'")))}catch(e){}
-  const c=culto(PDATE),p=progOf(PDATE),hs=horas(p.rows),fin=finDe(p.rows);
-  const W=1080,M=56,F="'Noto Sans',Arial,sans-serif";
-  const DEN="#16324F",DEN2="#24507A",ORO="#C79A2B",TIN="#1B2733",SUA="#5F6E7C",LIN="#E4E7EB",CIE="#E8EFF6",PAP="#F5F3EE";
+  const c=culto(PDATE),p=progOf(PDATE),hs=horas(p.rows),fin=finDe(p.rows),sab=c["Día"]==="Sábado";
+  const W=1600,M=48,GAP=36,F="'Noto Sans',Arial,sans-serif";
+  const DEN="#16324F",DEN2="#24507A",ORO="#C79A2B",TIN="#1B2733",SUA="#5F6E7C",CIE="#E8EFF6",PAP="#F5F3EE";
   const cv=document.createElement("canvas"),ctx=cv.getContext("2d");
-  // datos del día (solo los que tienen algo)
-  const info=[["Ancianos de turno",c["Anciano de turno"]],["Predica",c["Predicador"]],["Música especial",c["Canta (música especial)"]],["Tesorería",c["Día"]==="Sábado"?(c["Tesorería"]||"Por asignar"):""],["Plataforma",c["Plataforma"]],["Logística",c["Día"]==="Sábado"?(c["Logística"]||"Por asignar"):""],["Alabanza",c["Alabanza"]]].filter(x=>x[1]);
-  // medir partes
-  const colT=150,colX=M+colT+28,colW=W-colX-M-20;
-  const items=[];let blk="";
-  p.rows.forEach((x,i)=>{
-    if(x.Bloque&&x.Bloque!==blk){items.push({blk:x.Bloque});blk=x.Bloque}
-    ctx.font=`700 28px ${F}`;const L=wrap(ctx,x.Parte,colW);
-    ctx.font=`600 24px ${F}`;const R=quienTxt(x)?wrap(ctx,quienTxt(x),colW):[];
-    ctx.font=`italic 400 21px ${F}`;const N=x.Notas?wrap(ctx,x.Notas,colW):[];
-    items.push({i,L,R,N,h:22+L.length*36+R.length*32+N.length*28+18});
-  });
-  ctx.font=`600 22px ${F}`;
-  const infoRows=Math.ceil(info.length/2);
-  let H=300+90+(c["Actividad especial"]?52:0)+(info.length?infoRows*92+40:0)+30;
-  items.forEach(it=>H+=it.blk?84:it.h); H+=150;
-  cv.width=W;cv.height=H;
-  ctx.fillStyle=PAP;ctx.fillRect(0,0,W,H);
+  const info=[["Ancianos de turno",c["Anciano de turno"]],["Predica",c["Predicador"]],["Música especial",c["Canta (música especial)"]||"Por asignar"],["Tesorería",sab?(c["Tesorería"]||"Por asignar"):""],["Logística",sab?(c["Logística"]||"Por asignar"):""]].filter(x=>x[1]);
+  // columnas de partes
+  const colW=(W-M*2-GAP)/2,colT=112,txW=colW-colT-40;
+  const medir=(x)=>{ctx.font=`700 22px ${F}`;const L=wrap(ctx,x.Parte,txW);ctx.font=`600 19px ${F}`;const q=quienTxt(x);const R=q?wrap(ctx,q,txW):[];ctx.font=`italic 400 17px ${F}`;const N=x.Notas?wrap(ctx,x.Notas,txW):[];return {L,R,N,h:16+L.length*28+R.length*25+N.length*22+12}};
+  const grupos=[];p.rows.forEach((x,i)=>{const b=x.Bloque||"";if(!grupos.length||grupos[grupos.length-1].b!==b)grupos.push({b,items:[]});grupos[grupos.length-1].items.push({i,...medir(x)})});
+  const altoG=g=>(g.b?58:0)+g.items.reduce((s,it)=>s+it.h,0);
+  let cols=[[],[]];
+  if(grupos.length===1){const g=grupos[0],tot=altoG(g);let acc=0,k=0;for(;k<g.items.length;k++){if(acc+g.items[k].h>tot/2)break;acc+=g.items[k].h}k=Math.max(1,Math.min(k,g.items.length-1));cols=[[{b:g.b,items:g.items.slice(0,k)}],[{b:g.b?g.b+" (cont.)":"",items:g.items.slice(k)}]].map(c=>c.filter(g=>g.items.length))}
+  else{const tot=grupos.reduce((s,g)=>s+altoG(g),0);let acc=0,dos=false;for(const g of grupos){if(!dos&&cols[0].length&&acc+altoG(g)/2>tot/2)dos=true;if(dos)cols[1].push(g);else{cols[0].push(g);acc+=altoG(g)}}}
+  const hCol=cols.map(cl=>cl.reduce((s,g)=>s+altoG(g)+14,0));
+  // alto total
+  const cardH=96,headH=170;
+  let H=headH+40+50+(c["Actividad especial"]?40:0)+30+(info.length?cardH+30:0)+Math.max(...hCol)+20+76;
+  cv.width=W;cv.height=H;ctx.fillStyle=PAP;ctx.fillRect(0,0,W,H);
   // encabezado
-  ctx.fillStyle=DEN;ctx.fillRect(0,0,W,240);
-  ctx.fillStyle=ORO;ctx.fillRect(W-14,0,14,240);
-  ctx.fillStyle="#fff";rr(ctx,M,56,128,128,30);ctx.fill();
-  if(LOGO){const s=Math.min(106/LOGO.naturalWidth,106/LOGO.naturalHeight);ctx.drawImage(LOGO,M+64-LOGO.naturalWidth*s/2,120-LOGO.naturalHeight*s/2,LOGO.naturalWidth*s,LOGO.naturalHeight*s)}
-  else{ctx.save();rr(ctx,M,56,128,128,30);ctx.clip();ctx.fillStyle=ORO;ctx.fillRect(M+128-16,56,16,128);ctx.restore();ctx.fillStyle=DEN;ctx.font=`800 54px ${F}`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("CQ",M+57,122);ctx.textAlign="left";ctx.textBaseline="alphabetic"}
-  ctx.fillStyle=ORO;ctx.font=`700 21px ${F}`;ctx.fillText("IGLESIA ADVENTISTA DEL SÉPTIMO DÍA",M+156,100);
-  ctx.fillStyle="#fff";ctx.font=`800 50px ${F}`;ctx.fillText(CONFIG.corto,M+156,158);
-  ctx.fillStyle="rgba(255,255,255,.75)";ctx.font=`400 23px ${F}`;ctx.fillText("Orden de culto · Ancianato "+CONFIG.anio,M+156,196);
-  for(let k=0;k<7;k++){ctx.fillStyle=k===6?ORO:"rgba(22,50,79,.14)";ctx.fillRect(k*(W/7)+2,240,W/7-4,10)}
-  // fecha
-  let y=320;
-  ctx.fillStyle=ORO;ctx.font=`800 23px ${F}`;ctx.fillText(((p.tpl||c["Día"])+(hs[0]!=null&&fin!=null?"  ·  "+fmtHora(hs[0])+" – "+fmtHora(fin):"")).toUpperCase(),M,y);
-  y+=60;ctx.fillStyle=DEN;ctx.font=`800 50px ${F}`;ctx.fillText(fdl(PDATE),M,y);
-  if(c["Actividad especial"]){y+=50;ctx.fillStyle="#8A6512";ctx.font=`700 26px ${F}`;ctx.fillText("★ "+wrap(ctx,c["Actividad especial"],W-M*2)[0],M,y)}
-  // tarjetas de datos del día
-  if(info.length){
-    y+=34;const cw=(W-M*2-20)/2;
-    info.forEach((d,k)=>{const cx=M+(k%2)*(cw+20),cy=y+Math.floor(k/2)*92;
-      ctx.fillStyle="#fff";rr(ctx,cx,cy,cw,78,18);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(cx,cy+16,6,46);
-      ctx.fillStyle=SUA;ctx.font=`700 18px ${F}`;ctx.fillText(d[0].toUpperCase(),cx+24,cy+30);
-      ctx.fillStyle=TIN;ctx.font=`700 24px ${F}`;ctx.fillText(wrap(ctx,d[1],cw-40)[0],cx+24,cy+62)});
-    y+=infoRows*92;
-  }
-  y+=30;
-  // partes
-  let zebra=0;
-  for(const it of items){
-    if(it.blk){y+=16;ctx.fillStyle=DEN;rr(ctx,M,y,W-M*2,56,16);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(M+22,y+18,6,20);
-      ctx.fillStyle="#fff";ctx.font=`800 24px ${F}`;ctx.fillText(it.blk.toUpperCase(),M+42,y+37);y+=68;zebra=0;continue}
-    const x=p.rows[it.i];
-    if(zebra++%2===0){ctx.fillStyle="#fff";rr(ctx,M,y,W-M*2,it.h-6,14);ctx.fill()}
-    const ht=hs[it.i]!=null?fmtHora(hs[it.i]):"";
-    if(ht){ctx.fillStyle=CIE;rr(ctx,M+14,y+16,colT,44,22);ctx.fill();ctx.fillStyle=DEN;ctx.font=`800 22px ${F}`;ctx.textAlign="center";ctx.fillText(ht.replace(" a.m.","").replace(" p.m.","").replace(" m.",""),M+14+colT/2,y+46);ctx.textAlign="left"}
-    let yy=y+46;ctx.fillStyle=TIN;ctx.font=`700 28px ${F}`;it.L.forEach(l=>{ctx.fillText(l,colX,yy);yy+=36});
-    ctx.fillStyle=DEN2;ctx.font=`600 24px ${F}`;it.R.forEach(l=>{ctx.fillText(l,colX,yy-4);yy+=32});
-    ctx.fillStyle=SUA;ctx.font=`italic 400 21px ${F}`;it.N.forEach(l=>{ctx.fillText(l,colX,yy-6);yy+=28});
-    y+=it.h;
-  }
+  ctx.fillStyle=DEN;ctx.fillRect(0,0,W,headH);ctx.fillStyle=ORO;ctx.fillRect(W-12,0,12,headH);
+  ctx.fillStyle="#fff";rr(ctx,M,30,110,110,26);ctx.fill();
+  if(LOGO){const s=Math.min(92/LOGO.naturalWidth,92/LOGO.naturalHeight);ctx.drawImage(LOGO,M+55-LOGO.naturalWidth*s/2,85-LOGO.naturalHeight*s/2,LOGO.naturalWidth*s,LOGO.naturalHeight*s)}
+  else{ctx.save();rr(ctx,M,30,110,110,26);ctx.clip();ctx.fillStyle=ORO;ctx.fillRect(M+110-14,30,14,110);ctx.restore();ctx.fillStyle=DEN;ctx.font=`800 46px ${F}`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("CQ",M+49,87);ctx.textAlign="left";ctx.textBaseline="alphabetic"}
+  ctx.fillStyle=ORO;ctx.font=`700 19px ${F}`;ctx.fillText("IGLESIA ADVENTISTA DEL SÉPTIMO DÍA",M+136,68);
+  ctx.fillStyle="#fff";ctx.font=`800 44px ${F}`;ctx.fillText(CONFIG.corto,M+136,116);
+  ctx.fillStyle="rgba(255,255,255,.75)";ctx.font=`400 20px ${F}`;ctx.fillText("Orden de culto · Ancianato "+CONFIG.anio,M+136,148);
+  // fecha a la derecha del encabezado
+  ctx.textAlign="right";ctx.fillStyle="#fff";ctx.font=`800 40px ${F}`;ctx.fillText(fdl(PDATE),W-M-10,98);
+  ctx.fillStyle=ORO;ctx.font=`800 20px ${F}`;ctx.fillText(((p.tpl||c["Día"])+(hs[0]!=null&&fin!=null?"  ·  "+fmtHora(hs[0])+" – "+fmtHora(fin):"")).toUpperCase(),W-M-10,138);ctx.textAlign="left";
+  let y=headH+30;
+  if(c["Actividad especial"]){y+=10;ctx.fillStyle="#8A6512";ctx.font=`700 24px ${F}`;ctx.fillText("★ "+wrap(ctx,c["Actividad especial"],W-M*2)[0],M,y+18);y+=40}
+  // tarjetas en una fila
+  if(info.length){const n=info.length,cw=(W-M*2-(n-1)*16)/n;
+    info.forEach((d,k)=>{const cx=M+k*(cw+16),cy=y;
+      ctx.fillStyle="#fff";rr(ctx,cx,cy,cw,cardH,16);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(cx,cy+16,5,cardH-32);
+      ctx.fillStyle=SUA;ctx.font=`700 15px ${F}`;ctx.fillText(d[0].toUpperCase(),cx+20,cy+28);
+      ctx.fillStyle=d[1]==="Por asignar"?"#9AA5B1":TIN;ctx.font=`700 20px ${F}`;wrap(ctx,d[1],cw-34).slice(0,2).forEach((l,j)=>ctx.fillText(l,cx+20,cy+56+j*25))});
+    y+=cardH+30}
+  // dos columnas
+  cols.forEach((cl,ci)=>{let yy=y;const x0=M+ci*(colW+GAP);
+    for(const g of cl){
+      if(g.b){ctx.fillStyle=DEN;rr(ctx,x0,yy,colW,46,14);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(x0+18,yy+14,5,18);ctx.fillStyle="#fff";ctx.font=`800 20px ${F}`;ctx.fillText(g.b.toUpperCase(),x0+34,yy+30);yy+=58}
+      let z=0;for(const it of g.items){const x=p.rows[it.i];
+        if(z++%2===0){ctx.fillStyle="#fff";rr(ctx,x0,yy,colW,it.h-4,12);ctx.fill()}
+        const ht=hs[it.i]!=null?fmtHora(hs[it.i]):"";
+        if(ht){ctx.fillStyle=CIE;rr(ctx,x0+12,yy+12,colT-14,34,17);ctx.fill();ctx.fillStyle=DEN;ctx.font=`800 18px ${F}`;ctx.textAlign="center";ctx.fillText(ht.replace(" a.m.","").replace(" p.m.","").replace(" m.",""),x0+12+(colT-14)/2,yy+35);ctx.textAlign="left"}
+        const tx=x0+colT+12;let ty=yy+36;
+        ctx.fillStyle=TIN;ctx.font=`700 22px ${F}`;it.L.forEach(l=>{ctx.fillText(l,tx,ty);ty+=28});
+        ctx.fillStyle=DEN2;ctx.font=`600 19px ${F}`;it.R.forEach(l=>{ctx.fillText(l,tx,ty-3);ty+=25});
+        ctx.fillStyle=SUA;ctx.font=`italic 400 17px ${F}`;it.N.forEach(l=>{ctx.fillText(l,tx,ty-4);ty+=22});
+        yy+=it.h}
+      yy+=14}
+  });
   // pie
-  ctx.fillStyle=DEN;ctx.fillRect(0,H-96,W,96);ctx.fillStyle=ORO;ctx.fillRect(0,H-96,W,6);
-  ctx.fillStyle="#fff";ctx.font=`700 26px ${F}`;ctx.textAlign="center";ctx.fillText("¡Bienvenidos a la casa de Dios!",W/2,H-50);
-  ctx.fillStyle="rgba(255,255,255,.7)";ctx.font=`400 20px ${F}`;ctx.fillText(CONFIG.iglesia,W/2,H-20);ctx.textAlign="left";
+  ctx.fillStyle=DEN;ctx.fillRect(0,H-76,W,76);ctx.fillStyle=ORO;ctx.fillRect(0,H-76,W,5);
+  ctx.fillStyle="#fff";ctx.font=`700 24px ${F}`;ctx.textAlign="center";ctx.fillText("¡Bienvenidos a la casa de Dios!  ·  "+CONFIG.iglesia,W/2,H-30);ctx.textAlign="left";
   return cv;
 }
+function elegirFormato(accion,fn){openSheet(`<h3>${accion==="share"?"Compartir por WhatsApp":"Descargar"}</h3><p class="sub">¿Cómo lo quieres?</p><button class="btn main" onclick="closeSheet();${fn}('png','${accion}')">${svg("img")}Imagen</button><button class="btn main" onclick="closeSheet();${fn}('pdf','${accion}')">${svg("pdf")}PDF</button><button class="btn sec" onclick="closeSheet()">Cancelar</button>`)}
+function elegirYo(){openSheet(`<h3>¿Quién eres?</h3><p class="sub">Escoge tu nombre</p><div class="chips">${names().map(n=>`<button onclick="closeSheet();ponerYo(this.textContent)">${esc(n)}</button>`).join("")}</div><button class="btn sec" onclick="closeSheet()">Cancelar</button>`)}
 function nombreArchivo(ext){return `Programa_${PDATE}.${ext}`}
 let PREV_BLOB=null,PREV_NAME="";
-async function exportar(tipo){
+async function exportar(tipo,accion){
   toast("Preparando…");
   const cv=await dibujar();
-  if(tipo==="png"){const blob=await new Promise(r=>cv.toBlob(r,"image/png"));mostrar(blob,nombreArchivo("png"),cv.toDataURL("image/png"));return}
+  if(tipo==="png"){const blob=await new Promise(r=>cv.toBlob(r,"image/png"));mostrar(blob,nombreArchivo("png"),cv.toDataURL("image/png"),accion);return}
   try{await cargarJsPDF()}catch(e){toast("No se pudo preparar el PDF. Usa «Descargar imagen».");return}
   const {jsPDF}=window.jspdf; const w=612,h=w*cv.height/cv.width;
   const doc=new jsPDF({unit:"pt",format:[w,h]}); doc.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,w,h);
-  mostrar(doc.output("blob"),nombreArchivo("pdf"),cv.toDataURL("image/png"));
+  mostrar(doc.output("blob"),nombreArchivo("pdf"),cv.toDataURL("image/png"),accion);
 }
 function cargarJsPDF(){if(window.jspdf)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
-function mostrar(blob,nombre,png){
+function mostrar(blob,nombre,png,accion){
   PREV_BLOB=blob;PREV_NAME=nombre;
   const pdf=nombre.endsWith(".pdf");
-  $("#prev").innerHTML=`<div class="img"><img src="${png}" alt="Programa"></div><p>${pdf?"Tu PDF está listo.":"Mantén presionada la imagen para guardarla, o usa los botones."}</p><div class="btns"><button class="btn wa" onclick="compartirArchivo()">${svg("share")}Compartir</button><button class="btn main" onclick="descargar()">${svg(pdf?"pdf":"img")}Descargar</button></div><button class="btn sec" onclick="$('#prev').classList.remove('on')">Cerrar</button>`;
+  $("#prev").innerHTML=`<div class="img"><img src="${png}" alt="Programa"></div><p>${pdf?"Tu PDF está listo.":"Tu imagen está lista."}</p>${accion==="share"?`<button class="btn wa" onclick="compartirArchivo()">${svg("wa")}Compartir por WhatsApp</button>`:`<button class="btn main" onclick="descargar()">${svg(pdf?"pdf":"img")}Descargar ${pdf?"PDF":"imagen"}</button>`}<button class="btn sec" onclick="$('#prev').classList.remove('on')">Cerrar</button>`;
   $("#prev").classList.add("on");
 }
 async function compartirArchivo(){
@@ -1026,7 +1018,7 @@ function proximos(nombre){
 }
 function renderMenu(){
   let h=installTip();
-  if(YO){const n=proximos(YO)[0];const dp=deptosDe(YO);h+=`<div class="hola"><span>Hola,</span><b>${esc(YO)}</b>${n?`<p>Tu próximo turno: <strong>${esc(n.tipo)}</strong> · ${esc(n.txt)}</p>`:`<p>No tienes turnos pendientes.</p>`}${dp.length?`<p>Tu departamento: <strong>${esc(dp.join(" y "))}</strong></p>`:""}</div>`}
+  if(YO){const n=proximos(YO)[0];const dp=deptosDe(YO);h+=`<div class="hola" onclick="elegirYo()" style="cursor:pointer"><span>Hola,</span><b>${esc(YO)}</b>${n?`<p>Tu próximo turno: <strong>${esc(n.tipo)}</strong> · ${esc(n.txt)}</p>`:`<p>No tienes turnos pendientes.</p>`}${dp.length?`<p>Tu departamento: <strong>${esc(dp.join(" y "))}</strong></p>`:""}</div>`}
   else h+=`<button class="hola quien" onclick="goTab('yo')"><b>¿Qué anciano eres tú?</b><p>Toca aquí y escoge tu nombre para ver tus turnos.</p></button>`;
   h+=MENU.map(([k,ic,t,sub])=>`<button class="mbtn" onclick="goTab('${k}')"><div class="mi">${svg(ic)}</div><div class="mt"><b>${t}</b><span>${sub}</span></div><div class="ma">${svg("right")}</div></button>`).join("");
   h+=`<p class="status">${lastSync?"Al día · "+lastSync.toLocaleTimeString("es-DO",{hour:"numeric",minute:"2-digit"}):""}</p>`;
@@ -1070,7 +1062,7 @@ function scrollMes(){const on=document.querySelector(".meses .on");if(on)on.scro
 function renderYo(){
   if(!YO){
     $("#main").innerHTML=`<div class="card"><b style="font-size:21px;color:var(--denim)">¿Qué anciano eres tú?</b><p style="color:var(--suave);margin:6px 0 4px">Toca tu nombre. La app lo recordará en este teléfono.</p></div><div class="card" style="padding:0;overflow:hidden">${names().map(n=>`<button class="nbtn" onclick="ponerYo(this.textContent)">${esc(n)}</button>`).join("")}</div>`;return}
-  let h=`<div class="hola"><span>Turnos de</span><b>${esc(YO)}</b><button class="cambiar" onclick="ponerYo('')">Cambiar nombre</button></div>`+filtroMes();
+  let h=`<div class="hola"><span>Turnos de</span><b onclick="elegirYo()" style="cursor:pointer">${esc(YO)}</b><button class="cambiar" onclick="ponerYo('')">Cambiar nombre</button></div>`+filtroMes();
   const dir=filasItin("ancianos",YO,FMES), tes=filasItin("tesoreria",YO,FMES);
   const otros=proximosTodos(YO).filter(x=>!FMES||x.f.startsWith(FMES));
   h+=`<div class="sub2">${svg("people")}Semanas que diriges (${dir.length})</div>`+(dir.length?listaItin(dir):`<div class="card" style="color:var(--suave)">Todavía no hay nada para mostrar en este período.</div>`);
