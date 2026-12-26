@@ -27,6 +27,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <style>
+.part{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.part.arr{background:#FFF7E0!important;box-shadow:0 10px 28px rgba(0,0,0,.22);transform:scale(1.02);position:relative;z-index:5;border-radius:14px}
+
 .minu{display:flex;gap:10px;align-items:center}.minu input{text-align:center;font-size:26px;font-weight:800;flex:1}.minu button{width:64px;height:56px;border-radius:14px;border:0;background:#E8EFF6;color:#16324F;font-size:32px;font-weight:800}.masop{margin:14px 0 4px}.masop summary{color:#24507A;font-weight:700;font-size:18px;padding:8px 0;cursor:pointer}.tocahint{color:#5F6E7C;font-size:17px;margin:4px 2px 10px}
 
 @font-face{font-family:"Noto Sans";font-weight:400;font-display:swap;src:url(noto-400.woff2) format("woff2")}
@@ -852,17 +854,46 @@ function renderProg(){
   for(const f of F.filter(f=>f!=="Plataforma"&&(!SAB_ONLY.includes(f)||c["Día"]==="Sábado"))){const v=c[f];
     h+=`<div class="row" onclick="edit('${PDATE}','${f}')"><div class="ico">${svg(ICO[f])}</div><div class="tx"><div class="k">${LBL[f]}</div><div class="v ${v?"":"vacio"}">${v?esc(v):VACIO}</div></div><div class="mas">${svg(v?"pen":"plus")}</div></div>`}
   h+=`</div><div class="sub2">${svg("list")}Orden del culto</div>`;
-  h+=`<div class="lbl2 noprint">Tipo de programa</div><select class="big noprint" onchange="cambiarTpl(this.value)">${tplNames().map(t=>`<option ${t===p.tpl?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
-  if(!p.saved) h+=`<div class="aviso noprint">Todavía no hay programa guardado para este día. Abajo se ve la plantilla «${esc(p.tpl)}»: toca cualquier parte para asignarla y queda guardado.</div>`;
+  
   if(!p.rows.length) h+=vacioHTML("Todavía no hay nada para mostrar","Esta plantilla no tiene partes. Agrega la primera.");
-  else{ h+=`<p class="tocahint noprint">Toca cualquier parte para cambiar quién la hace o los minutos.</p><div class="card">`; let blk="";
-    p.rows.forEach((x,i)=>{if(x.Bloque&&x.Bloque!==blk){h+=`<div class="blk">${esc(x.Bloque)}</div>`;blk=x.Bloque}
-      h+=`<div class="part" onclick="editPart(${i})"><div class="hora">${hs[i]!=null?fmtHora(hs[i]).replace(" ","<small>")+"</small>":"—"}</div><div class="p"><b>${esc(x.Parte)}</b><span class="${quienTxt(x)?"":"vacio"}">${quienTxt(x)?esc(quienTxt(x)):"Por asignar"}</span></div><div class="mas" style="color:var(--denim2)">${svg(quienTxt(x)?"pen":"plus")}</div></div>`});
+  else{ h+=`<div class="card orden">`; let blk="";
+    p.rows.forEach((x,i)=>{if(x.Bloque&&x.Bloque!==blk){h+=`<div class="blk" data-b="${esc(x.Bloque)}">${esc(x.Bloque)}</div>`;blk=x.Bloque}
+      h+=`<div class="part" data-i="${i}" onclick="if(!ARR)editPart(${i})"><div class="hora">${hs[i]!=null?fmtHora(hs[i]).replace(" ","<small>")+"</small>":"—"}</div><div class="p"><b>${esc(x.Parte)}</b><span class="${quienTxt(x)?"":"vacio"}">${quienTxt(x)?esc(quienTxt(x)):"Por asignar"}</span></div><div class="mas" style="color:var(--denim2)">${svg(quienTxt(x)?"pen":"plus")}</div></div>`});
     h+=`</div>`;}
   h+=`<button class="btn sec noprint" onclick="editPart(-1)">${svg("plus")}Agregar una parte</button>
   <button class="btn wa noprint" onclick="elegirFormato('share','exportar')">${svg("wa")}Compartir por WhatsApp</button>
   <button class="btn main noprint" onclick="elegirFormato('download','exportar')">${svg("img")}Descargar</button>`;
-  $("#main").innerHTML=h; const on=$("#pick .on"); if(on) on.scrollIntoView({inline:"center",block:"nearest"});
+  $("#main").innerHTML=h; const on=$("#pick .on"); if(on) on.scrollIntoView({inline:"center",block:"nearest"}); activarArrastre();
+}
+/* ===== Mover partes: dejar presionado y arrastrar ===== */
+let ARR=false;
+function activarArrastre(){
+  const card=document.querySelector('#main .card.orden'); if(!card||!card.querySelector('.part'))return;
+  let t=null,el=null,sy=0,sx=0,on=false;
+  const pt=e=>e.touches&&e.touches[0]?e.touches[0]:(e.changedTouches&&e.changedTouches[0]?e.changedTouches[0]:e);
+  const ini=e=>{const p=e.target.closest('.part');if(!p)return;const q=pt(e);el=p;sy=q.clientY;sx=q.clientX;on=false;clearTimeout(t);
+    t=setTimeout(()=>{on=true;ARR=true;el.classList.add('arr');if(navigator.vibrate)try{navigator.vibrate(30)}catch(_){}},450)};
+  const mov=e=>{if(!el)return;const q=pt(e);
+    if(!on){if(Math.abs(q.clientY-sy)>10||Math.abs(q.clientX-sx)>10){clearTimeout(t);el=null}return}
+    if(e.cancelable)e.preventDefault();
+    const y=q.clientY,first=card.querySelector('.blk');
+    if(y>window.innerHeight-80)window.scrollBy(0,14);else if(y<120)window.scrollBy(0,-14);
+    for(const it of card.querySelectorAll('.part,.blk')){if(it===el)continue;const r=it.getBoundingClientRect();
+      if(y<r.top+r.height/2){if(it===first)it.after(el);else it.before(el);return}}
+    card.appendChild(el)};
+  const fin=()=>{clearTimeout(t);if(!el)return;const was=on;el.classList.remove('arr');el=null;on=false;
+    if(!was)return;setTimeout(()=>{ARR=false},450);guardarOrden(card)};
+  card.addEventListener('touchstart',ini,{passive:true});card.addEventListener('touchmove',mov,{passive:false});
+  card.addEventListener('touchend',fin);card.addEventListener('touchcancel',fin);
+  card.addEventListener('mousedown',ini);card.addEventListener('mousemove',mov);card.addEventListener('mouseup',fin);card.addEventListener('mouseleave',fin);
+  card.addEventListener('contextmenu',e=>{if(e.target.closest('.part'))e.preventDefault()});
+}
+function guardarOrden(card){
+  const p=progOf(PDATE);const start=(p.rows.find(r=>r.Hora)||{}).Hora||"";let b="";const rows=[];
+  for(const n of card.children){if(n.classList.contains('blk'))b=n.dataset.b||b;else if(n.classList.contains('part')){const r={...p.rows[+n.dataset.i]};if(b)r.Bloque=b;delete r._k;delete r._quien;r.Hora="";rows.push(r)}}
+  if(rows.length&&start)rows[0].Hora=start;
+  if(rows.map(r=>r.Parte+r.Bloque).join("|")===p.rows.map(r=>r.Parte+r.Bloque).join("|")){render();return}
+  guardarProg(p.tpl,rows,"Orden cambiado ✓");
 }
 function progMonth_(d){const ms=months(),i=ms.indexOf(PDATE.slice(0,7))+d;if(i<0||i>=ms.length)return;const f=DATA.cultos.find(c=>c["Fecha"].startsWith(ms[i]));if(f)PDATE=f["Fecha"];render()}
 async function guardarProg(tpl,rows,msg){
