@@ -734,7 +734,7 @@ function defaultTpl(c){
 function savedProg(f){return DATA.programas.filter(x=>x["Fecha"]===f).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0))}
 function tplRows(name){return DATA.plantillas.filter(t=>t["Plantilla"]===name).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0)).map(t=>({Bloque:t["Bloque"]||"",Hora:t["Hora"]||"",Minutos:t["Minutos"]||"",Parte:t["Parte"]||"",Responsable:"",Notas:""}))}
 /* Responsables fijos: dedicaciones a los ancianos de turno; oración por las familias a anciano de turno y Hogar y Familia */
-function autoResp(rows,f){const c=culto(f)||{};const t=c["Anciano de turno"]||"Ancianos de turno";return rows.map(r=>{if(r.Responsable)return r;if(/dedicaci/i.test(r.Parte))return {...r,Responsable:t};if(/familias/i.test(r.Parte)&&/oraci/i.test(r.Parte))return {...r,Responsable:t+" y Hogar y Familia"};if(/cierre/i.test(r.Parte)&&/escuela sab/i.test(r.Parte))return {...r,Responsable:"Escuela Sabática"};if(/^predicaci/i.test(r.Parte)&&c["Predicador"])return {...r,Responsable:c["Predicador"]};if(/diezmo/i.test(r.Parte))return {...r,Responsable:"Ministerio de Adoración · Audiovisuales (video)"};return r})}
+function autoResp(rows,f){const c=culto(f)||{};const t=c["Anciano de turno"]||"Ancianos de turno";return rows.map(r=>{if(r.Responsable)return r;if(/dedicaci/i.test(r.Parte))return {...r,Responsable:t};if(/familias/i.test(r.Parte)&&/oraci/i.test(r.Parte))return {...r,Responsable:t+" y Hogar y Familia"};if(/cierre/i.test(r.Parte)&&/escuela sab/i.test(r.Parte))return {...r,Responsable:"Escuela Sabática"};if(/diezmo/i.test(r.Parte))return {...r,Responsable:"Ministerio de Adoración · Audiovisuales (video)"};return r})}
 /* ===== Vínculos: una sola fuente para cada dato del día ===== */
 function campoDe(r){const p=r.Parte||"",b=r.Bloque||"";
   if(/^predicaci/i.test(p))return "Predicador";
@@ -742,9 +742,10 @@ function campoDe(r){const p=r.Parte||"",b=r.Bloque||"";
   if(/rinc[oó]n infantil/i.test(p))return "Rincón infantil";
   if(/^anuncios/i.test(p))return "Anuncios";
   return null}
-function vincular(rows,f){const c=culto(f)||{};return rows.map(r=>{const k=campoDe(r);return k&&c[k]?{...r,Responsable:c[k]}:r})}
-function syncVinculos(){if(!DATA)return;for(const c of DATA.cultos){(c._der||[]).forEach(k=>{c[k]=""});c._der=[];
-  const s=savedProg(c["Fecha"]);for(const x of s){const k=campoDe({Parte:x["Parte"],Bloque:x["Bloque"]});const v=(x["Responsable"]||"").trim();if(k&&v&&!c[k]){c[k]=v;c._der.push(k)}}}}
+function vincular(rows,f){const c=culto(f)||{};return rows.map(r=>{const k=campoDe(r);return k?{...r,_k:k,_quien:c[k]||""}:r})}
+const ROL={"Predicador":"Predica","Canta (música especial)":"Canta","Rincón infantil":"Lo da","Anuncios":"Da los anuncios"};
+function quienTxt(x){if(!x._k)return x.Responsable||"";const a=x._quien?ROL[x._k]+": "+x._quien:"";const b=x.Responsable?"Anuncia: "+x.Responsable:"";return [a,b].filter(Boolean).join(" · ")}
+function syncVinculos(){}
 function progOf(f){
   const s=savedProg(f); const c=culto(f)||{};
   if(s.length) return {tpl:s[0]["Plantilla"]||defaultTpl(c),rows:vincular(s.map(x=>({Bloque:x["Bloque"]||"",Hora:x["Hora"]||"",Minutos:x["Minutos"]||"",Parte:x["Parte"]||"",Responsable:x["Responsable"]||"",Notas:x["Notas"]||""})),f),saved:true};
@@ -754,7 +755,7 @@ function parseHora(s){const m=String(s||"").trim().match(/^(\d{1,2}):(\d{2})\s*(
 function fmtHora(t){if(t==null)return "";const h=Math.floor(t/60)%24,m=t%60;if(h===12&&m===0)return "12:00 m.";const ap=h>=12?"p.m.":"a.m.";const h12=((h+11)%12)+1;return `${h12}:${String(m).padStart(2,"0")} ${ap}`}
 function horas(rows){let prev=null;return rows.map(r=>{let t=parseHora(r.Hora);if(t==null&&prev!=null)t=prev;prev=t==null?null:t+(+r.Minutos||0);return t})}
 function finDe(rows){const hs=horas(rows);const k=rows.length-1;return hs[k]==null?null:hs[k]+(+rows[k].Minutos||0)}
-function estadoProg(f){const p=progOf(f);if(!p.saved)return {txt:"Programa sin armar",cls:"pend"};const sin=p.rows.filter(r=>!r.Responsable).length;return sin?{txt:`Programa: faltan ${sin}`,cls:"pend"}:{txt:"Programa completo",cls:"ok"}}
+function estadoProg(f){const p=progOf(f);if(!p.saved)return {txt:"Programa sin armar",cls:"pend"};const sin=p.rows.filter(r=>!quienTxt(r)).length;return sin?{txt:`Programa: faltan ${sin}`,cls:"pend"}:{txt:"Programa completo",cls:"ok"}}
 
 /* ===== Pestaña Semana ===== */
 function renderWeek(){
@@ -854,7 +855,7 @@ function renderProg(){
   if(!p.rows.length) h+=vacioHTML("Todavía no hay nada para mostrar","Esta plantilla no tiene partes. Agrega la primera.");
   else{ h+=`<div class="card">`; let blk="";
     p.rows.forEach((x,i)=>{if(x.Bloque&&x.Bloque!==blk){h+=`<div class="blk">${esc(x.Bloque)}</div>`;blk=x.Bloque}
-      h+=`<div class="part" onclick="editPart(${i})"><div class="hora">${hs[i]!=null?fmtHora(hs[i]).replace(" ","<small>")+"</small>":"—"}</div><div class="p"><b>${esc(x.Parte)}</b><span class="${x.Responsable?"":"vacio"}">${x.Responsable?esc(x.Responsable):"Por asignar"}</span></div><div class="mas" style="color:var(--denim2)">${svg(x.Responsable?"pen":"plus")}</div></div>`});
+      h+=`<div class="part" onclick="editPart(${i})"><div class="hora">${hs[i]!=null?fmtHora(hs[i]).replace(" ","<small>")+"</small>":"—"}</div><div class="p"><b>${esc(x.Parte)}</b><span class="${quienTxt(x)?"":"vacio"}">${quienTxt(x)?esc(quienTxt(x)):"Por asignar"}</span></div><div class="mas" style="color:var(--denim2)">${svg(quienTxt(x)?"pen":"plus")}</div></div>`});
     h+=`</div>`;}
   h+=`<button class="btn sec noprint" onclick="editPart(-1)">${svg("plus")}Agregar una parte</button>
   <button class="btn main noprint" onclick="exportar('png')">${svg("img")}Descargar imagen</button>
@@ -879,7 +880,7 @@ function editPart(i){
   const p=progOf(PDATE); const x=i<0?{Bloque:(p.rows[p.rows.length-1]||{}).Bloque||"",Hora:"",Minutos:"5",Parte:"",Responsable:""}:p.rows[i];
   EDIT=i;
   openSheet(`<h3>${i<0?"Agregar una parte":esc(x.Parte)}</h3><p class="sub">${esc(culto(PDATE)["Día"])} ${fd(PDATE)}</p>
-  <label>¿Quién lo hace?</label><input id="er" value="${esc(x.Responsable)}" placeholder="Nombre o ministerio" autocomplete="off">
+  ${x._k?`<label>${ROL[x._k]} (sale en todos lados)</label><input id="eq" value="${esc(x._quien)}" placeholder="Nombre" autocomplete="off"><label>¿Quién lo anuncia? (opcional)</label>`:`<label>¿Quién lo hace?</label>`}<input id="er" value="${esc(x.Responsable)}" placeholder="Nombre o ministerio" autocomplete="off">
   <div class="chips">${names().map(n=>`<button onclick="$('#er').value=this.textContent">${esc(n)}</button>`).join("")}</div>
   <label>Parte del programa</label><input id="ep" value="${esc(x.Parte)}" placeholder="Ej.: Música especial" autocomplete="off">
   <div class="fila2"><div><label>Hora (opcional)</label><input id="eh" value="${esc(x.Hora)}" placeholder="Ej.: 10:55" autocomplete="off"></div><div><label>Minutos</label><input id="em" value="${esc(x.Minutos)}" inputmode="numeric" autocomplete="off"></div></div>
@@ -892,8 +893,9 @@ function savePart(){
   const p=progOf(PDATE); const rows=p.rows.map(r=>({...r}));
   const v={Responsable:$("#er").value.trim(),Parte:$("#ep").value.trim()||"Parte",Hora:$("#eh").value.trim(),Minutos:$("#em").value.trim(),Bloque:$("#eb").value.trim()};
   if(EDIT<0) rows.push({...v,Notas:""}); else rows[EDIT]={...rows[EDIT],...v};
-  const k=campoDe(v),c=culto(PDATE)||{},fecha=PDATE;
-  closeSheet(); guardarProg(p.tpl,rows).then(()=>{if(k&&v.Responsable&&(v.Responsable!==c[k]||(c._der||[]).includes(k)))saveField(fecha,k,v.Responsable)});
+  const k=campoDe(v),c=culto(PDATE)||{},fecha=PDATE,q=$("#eq")?$("#eq").value.trim():null;
+  rows.forEach(r=>{delete r._k;delete r._quien});
+  closeSheet(); guardarProg(p.tpl,rows).then(()=>{if(k&&q!==null&&q!==(c[k]||""))saveField(fecha,k,q)});
 }
 function moverParte(d){const p=progOf(PDATE);const rows=p.rows.map(r=>({...r}));const j=EDIT+d;if(j<0||j>=rows.length){closeSheet();return}
   [rows[EDIT],rows[j]]=[rows[j],rows[EDIT]]; if(rows[EDIT].Hora||rows[j].Hora){const a=rows[EDIT].Hora;rows[EDIT].Hora=rows[j].Hora;rows[j].Hora=a}
@@ -903,7 +905,7 @@ function progText(){
   const c=culto(PDATE); const p=progOf(PDATE); const hs=horas(p.rows);
   let t=`*${CONFIG.iglesia}*\n*Programa · ${c["Día"]} ${fd(PDATE)}*\n`;
   if(c["Actividad especial"]) t+=`⭐ ${c["Actividad especial"]}\n`;
-  let blk=""; p.rows.forEach((x,i)=>{if(x.Bloque&&x.Bloque!==blk){t+=`\n*${x.Bloque}*\n`;blk=x.Bloque} t+=`${hs[i]!=null?fmtHora(hs[i])+" · ":""}${x.Parte}: ${x.Responsable||"por asignar"}\n`});
+  let blk=""; p.rows.forEach((x,i)=>{if(x.Bloque&&x.Bloque!==blk){t+=`\n*${x.Bloque}*\n`;blk=x.Bloque} t+=`${hs[i]!=null?fmtHora(hs[i])+" · ":""}${x.Parte}: ${quienTxt(x)||"por asignar"}\n`});
   if(c["Anciano de turno"]) t+=`\nDirigen: ${c["Anciano de turno"]}`;
   if(c["Tesorería"]) t+=`\nTesorería: ${c["Tesorería"]}`;
   if(c["Logística"]) t+=`\nLogística: ${c["Logística"]}`;
@@ -927,7 +929,7 @@ async function dibujar(){
   p.rows.forEach((x,i)=>{
     if(x.Bloque&&x.Bloque!==blk){items.push({blk:x.Bloque});blk=x.Bloque}
     ctx.font=`700 28px ${F}`;const L=wrap(ctx,x.Parte,colW);
-    ctx.font=`600 24px ${F}`;const R=x.Responsable?wrap(ctx,x.Responsable,colW):[];
+    ctx.font=`600 24px ${F}`;const R=quienTxt(x)?wrap(ctx,quienTxt(x),colW):[];
     ctx.font=`italic 400 21px ${F}`;const N=x.Notas?wrap(ctx,x.Notas,colW):[];
     items.push({i,L,R,N,h:22+L.length*36+R.length*32+N.length*28+18});
   });
@@ -1095,7 +1097,7 @@ function revisar(){
       else if((c["Anciano de turno"]||"").includes(c["Tesorería"])) add("r",c,c["Tesorería"]+" está en tesorería el mismo día que dirige",d);
       const p=progOf(c["Fecha"]);
       if(!p.saved) add("a",c,"Programa sin armar",d);
-      else{const sin=p.rows.filter(r=>!r.Responsable).length;if(sin)add("a",c,`Faltan ${sin} responsables en el programa`,d)}
+      else{const sin=p.rows.filter(r=>!quienTxt(r)).length;if(sin)add("a",c,`Faltan ${sin} responsables en el programa`,d)}
       const fin=finDe(p.rows); if(fin!=null&&fin>12*60+15) add("a",c,"El programa termina a las "+fmtHora(fin),d+" · la meta es terminar a las 12:00 m.");
     }
     const p=progOf(c["Fecha"]); const hs=horas(p.rows); for(let i=1;i<hs.length;i++){if(hs[i]!=null&&hs[i-1]!=null&&hs[i]<hs[i-1]){add("a",c,"Las horas del programa no van en orden",d+" · "+p.rows[i].Parte);break}}
