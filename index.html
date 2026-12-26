@@ -27,6 +27,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <style>
+.hoyc{display:block;width:100%;text-align:left;border:0;background:#16324F;color:#fff;border-radius:22px;padding:18px 20px;margin:0 0 16px;font:inherit;box-shadow:0 6px 18px rgba(22,50,79,.18);cursor:pointer}.hoyc small{display:block;color:#E3B64A;font-weight:800;letter-spacing:.08em;font-size:15px}.hoyc b{display:block;font-size:27px;margin:4px 0 6px}.hoyc em{display:block;color:#F1D58A;font-style:normal;font-weight:700;margin-bottom:6px}.hoyc .hl{font-size:19px;padding:3px 0}.hoyc .hl span{display:block;color:rgba(255,255,255,.7);font-size:16px}.hoyc .hl i{color:rgba(255,255,255,.55)}.hoyc .hver{margin-top:12px;background:#C79A2B;color:#16324F;border-radius:14px;padding:12px 14px;font-weight:800;font-size:19px;display:flex;justify-content:space-between;align-items:center}.hoyc .hver svg{width:22px;height:22px}#undo{position:fixed;left:12px;right:12px;bottom:96px;background:#1B2733;color:#fff;border-radius:16px;padding:12px 14px 12px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18px;z-index:60;transform:translateY(160%);transition:transform .25s}#undo.on{transform:none}#undo button{background:#C79A2B;color:#16324F;border:0;border-radius:12px;padding:10px 16px;font-weight:800;font-size:18px}
+
 .part{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.part.arr{background:#FFF7E0!important;box-shadow:0 10px 28px rgba(0,0,0,.22);transform:scale(1.02);position:relative;z-index:5;border-radius:14px}
 
 .minu{display:flex;gap:10px;align-items:center}.minu input{text-align:center;font-size:26px;font-weight:800;flex:1}.minu button{width:64px;height:56px;border-radius:14px;border:0;background:#E8EFF6;color:#16324F;font-size:32px;font-weight:800}.masop{margin:14px 0 4px}.masop summary{color:#24507A;font-weight:700;font-size:18px;padding:8px 0;cursor:pointer}.tocahint{color:#5F6E7C;font-size:17px;margin:4px 2px 10px}
@@ -473,9 +475,7 @@ async function dibujarReporte(){
 async function exportarReporte(tipo,accion){
   toast("Preparando…");const cv=await dibujarReporte();const nom="Reporte_semana_"+RWEEK;
   if(tipo==="png"){const blob=await new Promise(r=>cv.toBlob(r,"image/png"));mostrar(blob,nom+".png",cv.toDataURL("image/png"),accion);return}
-  try{await cargarJsPDF()}catch(e){toast("No se pudo preparar el PDF. Usa la imagen.");return}
-  const {jsPDF}=window.jspdf;const w=612,h=w*cv.height/cv.width;const doc=new jsPDF({unit:"pt",format:[w,h]});doc.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,w,h);
-  mostrar(doc.output("blob"),nom+".pdf",cv.toDataURL("image/png"),accion);
+  mostrar(pdfDeCanvas(cv),nom+".pdf",cv.toDataURL("image/png"),accion);
 }
 
 /* ===== Sin conexión: cola de cambios y actualización automática ===== */
@@ -794,10 +794,10 @@ function edit(fecha,field){
   <button class="btn main" onclick="saveField('${fecha}','${field}')">Guardar</button>${v?`<button class="btn sec" onclick="$('#ev').value='';saveField('${fecha}','${field}')">Borrar</button>`:""}<button class="btn sec" onclick="closeSheet()">Cancelar</button>`);
 }
 function pickName(b){const i=$("#ev");const n=b.textContent;i.value=i.value&&!i.value.includes(n)&&$("#sheetBox h3").textContent.startsWith("Anciano")?i.value+" y "+n:n}
-async function saveField(fecha,field,valor){
+async function saveField(fecha,field,valor,_u){
   const val=valor!==undefined?valor:$("#ev").value.trim(); closeSheet();
   const c=culto(fecha); const old=c[field]; if(c._der)c._der=c._der.filter(x=>x!==field); c[field]=val; render(); toast("Guardando…");
-  try{const r=await api({type:"culto",fecha,field,value:val}); render(); toast(r.queued?"Guardado en el teléfono; se enviará al volver la señal":"Guardado ✓")}
+  try{const r=await api({type:"culto",fecha,field,value:val}); render(); toast(r.queued?"Guardado en el teléfono; se enviará al volver la señal":"Guardado ✓");if(old!==val)ofrecerDeshacer(()=>saveField(fecha,field,old||""))}
   catch(e){c[field]=old;render();toast(e.message==="clave"?"No se guardó: falta la clave":"No se pudo guardar: "+e.message)}
 }
 function nuevoCulto(){
@@ -820,7 +820,7 @@ async function guardarNuevo(){
 function monthNav(){const ms=months(),i=ms.indexOf(MONTH);const [y,m]=MONTH.split("-");
   return `<div class="weeknav"><button onclick="goMonth(-1)" ${i<=0?"disabled":""}>${svg("left")}</button><div class="lbl"><small>Programa del mes</small><b style="text-transform:capitalize">${MES[+m-1]} ${y}</b></div><button onclick="goMonth(1)" ${i>=ms.length-1?"disabled":""}>${svg("right")}</button></div><div style="height:10px"></div>`}
 function goMonth(d){const ms=months(),i=ms.indexOf(MONTH)+d;if(i>=0&&i<ms.length)MONTH=ms[i];render();scrollTo(0,0)}
-function faltan(c){const f=["Predicador","Canta (música especial)"];if(c["Día"]==="Sábado")f.push("Tesorería");return f.filter(k=>!c[k])}
+function faltan(c){const f=c["Día"]==="Viernes"?[]:["Predicador","Canta (música especial)"];if(c["Día"]==="Sábado")f.push("Tesorería");return f.filter(k=>!c[k])}
 function renderMonth(){
   const l=DATA.cultos.filter(c=>c["Fecha"].startsWith(MONTH));
   const comp=l.filter(c=>!faltan(c).length).length;
@@ -871,7 +871,7 @@ function activarArrastre(){
   const card=document.querySelector('#main .card.orden'); if(!card||!card.querySelector('.part'))return;
   let t=null,el=null,sy=0,sx=0,on=false;
   const pt=e=>e.touches&&e.touches[0]?e.touches[0]:(e.changedTouches&&e.changedTouches[0]?e.changedTouches[0]:e);
-  const ini=e=>{const p=e.target.closest('.part');if(!p)return;const q=pt(e);el=p;sy=q.clientY;sx=q.clientX;on=false;clearTimeout(t);
+  const ini=e=>{if(!EDITOR)return;const p=e.target.closest('.part');if(!p)return;const q=pt(e);el=p;sy=q.clientY;sx=q.clientX;on=false;clearTimeout(t);
     t=setTimeout(()=>{on=true;ARR=true;el.classList.add('arr');if(navigator.vibrate)try{navigator.vibrate(30)}catch(_){}},450)};
   const mov=e=>{if(!el)return;const q=pt(e);
     if(!on){if(Math.abs(q.clientY-sy)>10||Math.abs(q.clientX-sx)>10){clearTimeout(t);el=null}return}
@@ -897,10 +897,11 @@ function guardarOrden(card){
 }
 function progMonth_(d){const ms=months(),i=ms.indexOf(PDATE.slice(0,7))+d;if(i<0||i>=ms.length)return;const f=DATA.cultos.find(c=>c["Fecha"].startsWith(ms[i]));if(f)PDATE=f["Fecha"];render()}
 async function guardarProg(tpl,rows,msg){
-  const before=DATA.programas;
+  const before=DATA.programas,fecha=PDATE,prev=savedProg(fecha).map(x=>({Bloque:x["Bloque"]||"",Hora:x["Hora"]||"",Minutos:x["Minutos"]||"",Parte:x["Parte"]||"",Responsable:x["Responsable"]||"",Notas:x["Notas"]||""})),prevTpl=(savedProg(fecha)[0]||{})["Plantilla"]||tpl;
   DATA.programas=DATA.programas.filter(x=>x["Fecha"]!==PDATE).concat(rows.map((r,k)=>({Fecha:PDATE,Plantilla:tpl,Orden:String(k+1),...r})));
   render(); toast("Guardando…");
-  try{const r=await api({type:"programa",fecha:PDATE,plantilla:tpl,rows}); render(); toast(r.queued?"Guardado en el teléfono; se enviará al volver la señal":(msg||"Guardado ✓"))}
+  try{const r=await api({type:"programa",fecha:PDATE,plantilla:tpl,rows}); render(); toast(r.queued?"Guardado en el teléfono; se enviará al volver la señal":(msg||"Guardado ✓"));
+    ofrecerDeshacer(async()=>{DATA.programas=DATA.programas.filter(x=>x["Fecha"]!==fecha).concat(prev.map((r,k)=>({Fecha:fecha,Plantilla:prevTpl,Orden:String(k+1),...r})));render();await api({type:"programa",fecha,plantilla:prevTpl,rows:prev});render()})}
   catch(e){DATA.programas=before;render();toast(e.message==="clave"?"No se guardó: falta la clave":"No se pudo guardar: "+e.message)}
 }
 async function cambiarTpl(t){
@@ -911,10 +912,10 @@ async function cambiarTpl(t){
 function editPart(i){
   const p=progOf(PDATE); const x=i<0?{Bloque:(p.rows[p.rows.length-1]||{}).Bloque||"",Hora:"",Minutos:"5",Parte:"",Responsable:""}:p.rows[i];
   EDIT=i; const nueva=i<0;
-  const mas=`<label>Nombre de la parte</label><input id="ep" value="${esc(x.Parte)}" placeholder="Ej.: Bautismo" autocomplete="off">
-    <div class="fila2"><div><label>Hora fija (opcional)</label><input id="eh" value="${esc(x.Hora)}" placeholder="Ej.: 10:55" autocomplete="off"></div><div><label>Sección</label><input id="eb" value="${esc(x.Bloque)}" placeholder="Culto Divino" autocomplete="off"></div></div>
+  const mas=`    <div class="fila2"><div><label>Hora fija (opcional)</label><input id="eh" value="${esc(x.Hora)}" placeholder="Ej.: 10:55" autocomplete="off"></div><div><label>Sección</label><input id="eb" value="${esc(x.Bloque)}" placeholder="Culto Divino" autocomplete="off"></div></div>
     ${nueva?"":`<div class="ops"><button onclick="moverParte(-1)">${svg("up")} Subir</button><button onclick="moverParte(1)">${svg("down")} Bajar</button><button class="del" onclick="borrarParte()">Quitar</button></div>`}`;
-  openSheet(`<h3>${nueva?"Agregar una parte":esc(x.Parte)}</h3>
+  openSheet(`<h3>${nueva?"Agregar una parte":"Cambiar esta parte"}</h3>
+  <label>Nombre de la parte</label><input id="ep" value="${esc(x.Parte)}" placeholder="Ej.: Bautismo" autocomplete="off">
   ${x._k?`<label>${ROL[x._k]}</label><input id="eq" value="${esc(x._quien)}" placeholder="Nombre" autocomplete="off"><label>Lo anuncia (opcional)</label>`:`<label>¿Quién lo hace?</label>`}<input id="er" value="${esc(x.Responsable)}" placeholder="Nombre" autocomplete="off">
   <label>Minutos</label><div class="minu"><button type="button" onclick="const e=$('#em');e.value=Math.max(0,(+e.value||0)-1)">−</button><input id="em" value="${esc(x.Minutos)}" inputmode="numeric" autocomplete="off"><button type="button" onclick="const e=$('#em');e.value=(+e.value||0)+1">+</button></div>
   ${nueva?mas:`<details class="masop"><summary>Más opciones</summary>${mas}</details>`}
@@ -1015,11 +1016,18 @@ async function exportar(tipo,accion){
   toast("Preparando…");
   const cv=await dibujar();
   if(tipo==="png"){const blob=await new Promise(r=>cv.toBlob(r,"image/png"));mostrar(blob,nombreArchivo("png"),cv.toDataURL("image/png"),accion);return}
-  try{await cargarJsPDF()}catch(e){toast("No se pudo preparar el PDF. Usa «Descargar imagen».");return}
-  const {jsPDF}=window.jspdf; const w=612,h=w*cv.height/cv.width;
-  const doc=new jsPDF({unit:"pt",format:[w,h]}); doc.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,w,h);
-  mostrar(doc.output("blob"),nombreArchivo("pdf"),cv.toDataURL("image/png"),accion);
+  mostrar(pdfDeCanvas(cv),nombreArchivo("pdf"),cv.toDataURL("image/png"),accion);
 }
+function pdfDeCanvas(cv){const u=cv.toDataURL("image/jpeg",0.92),bin=atob(u.split(",")[1]),img=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)img[i]=bin.charCodeAt(i);
+  const W=842,H=Math.round(W*cv.height/cv.width),enc=s=>new TextEncoder().encode(s),parts=[],offs=[];let off=0;
+  const push=b=>{parts.push(b);off+=b.length};const obj=(n,body)=>{offs[n]=off;push(enc(n+" 0 obj\n"));body.forEach(b=>push(typeof b==="string"?enc(b):b));push(enc("\nendobj\n"))};
+  const ct=`q ${W} 0 0 ${H} 0 0 cm /Im0 Do Q`;push(enc("%PDF-1.4\n"));
+  obj(1,["<< /Type /Catalog /Pages 2 0 R >>"]);obj(2,["<< /Type /Pages /Kids [3 0 R] /Count 1 >>"]);
+  obj(3,[`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 ${W} ${H}] /Resources << /XObject << /Im0 4 0 R >> >> /Contents 5 0 R >>`]);
+  obj(4,[`<< /Type /XObject /Subtype /Image /Width ${cv.width} /Height ${cv.height} /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ${img.length} >>\nstream\n`,img,"\nendstream"]);
+  obj(5,[`<< /Length ${ct.length} >>\nstream\n${ct}\nendstream`]);
+  const xr=off;let x="xref\n0 6\n0000000000 65535 f \n";for(let n=1;n<=5;n++)x+=String(offs[n]).padStart(10,"0")+" 00000 n \n";
+  push(enc(x+"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF"));return new Blob(parts,{type:"application/pdf"})}
 function cargarJsPDF(){if(window.jspdf)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
 function mostrar(blob,nombre,png,accion){
   PREV_BLOB=blob;PREV_NAME=nombre;
@@ -1050,7 +1058,7 @@ function proximos(nombre){
   return out.sort((a,b)=>a.f<b.f?-1:1);
 }
 function renderMenu(){
-  let h=installTip();
+  let h=installTip()+hoyCard();
   if(YO){const n=proximos(YO)[0];const dp=deptosDe(YO);h+=`<div class="hola" onclick="elegirYo()" style="cursor:pointer"><span>Hola,</span><b>${esc(YO)}</b>${n?`<p>Tu próximo turno: <strong>${esc(n.tipo)}</strong> · ${esc(n.txt)}</p>`:`<p>No tienes turnos pendientes.</p>`}${dp.length?`<p>Tu departamento: <strong>${esc(dp.join(" y "))}</strong></p>`:""}</div>`}
   else h+=`<button class="hola quien" onclick="goTab('yo')"><b>¿Qué anciano eres tú?</b><p>Toca aquí y escoge tu nombre para ver tus turnos.</p></button>`;
   h+=MENU.map(([k,ic,t,sub])=>`<button class="mbtn" onclick="goTab('${k}')"><div class="mi">${svg(ic)}</div><div class="mt"><b>${t}</b><span>${sub}</span></div><div class="ma">${svg("right")}</div></button>`).join("");
@@ -1115,14 +1123,14 @@ function revisar(){
   const out=[];const add=(n,c,tit,det)=>out.push({n,f:c?c["Fecha"]:"",tit,det,c});
   for(const c of L){const d=c["Día"]+" "+fd(c["Fecha"]);
     if(!c["Anciano de turno"]) add("r",c,"Sin anciano de turno",d);
-    if(!c["Predicador"]) add("r",c,"Falta quién predica",d);
-    if(!c["Canta (música especial)"]) add("a",c,"Falta la música especial",d);
+    if(c["Día"]!=="Viernes"){if(!c["Predicador"]) add("r",c,"Falta quién predica",d);
+    if(!c["Canta (música especial)"]) add("a",c,"Falta la música especial",d);}
     if(c["Día"]==="Sábado"){
       if(!c["Tesorería"]) add("r",c,"Falta el anciano de tesorería",d);
       else if((c["Anciano de turno"]||"").includes(c["Tesorería"])) add("r",c,c["Tesorería"]+" está en tesorería el mismo día que dirige",d);
       const p=progOf(c["Fecha"]);
-      if(!p.saved) add("a",c,"Programa sin armar",d);
-      else{const sin=p.rows.filter(r=>!quienTxt(r)).length;if(sin)add("a",c,`Faltan ${sin} responsables en el programa`,d)}
+      if(!c["Logística"]) add("a",c,"Falta el encargado de logística",d);
+      const sin=p.rows.filter(r=>!quienTxt(r)).length;if(sin)add("a",c,`Faltan ${sin} responsables en el orden del culto`,d);
       const fin=finDe(p.rows); if(fin!=null&&fin>12*60+15) add("a",c,"El programa termina a las "+fmtHora(fin),d+" · la meta es terminar a las 12:00 m.");
     }
     const p=progOf(c["Fecha"]); const hs=horas(p.rows); for(let i=1;i<hs.length;i++){if(hs[i]!=null&&hs[i-1]!=null&&hs[i]<hs[i-1]){add("a",c,"Las horas del programa no van en orden",d+" · "+p.rows[i].Parte);break}}
@@ -1163,6 +1171,36 @@ document.addEventListener("visibilitychange",()=>{if(!document.hidden)load(false
 if(!GAS&&"serviceWorker" in navigator) navigator.serviceWorker.register("sw.js").catch(()=>{});
 pintarEstado();
 
+
+
+/* ===== Encargados: solo ellos pueden cambiar cosas ===== */
+let EDITOR=(()=>{try{return localStorage.getItem("cq_editor")==="1"}catch(e){return false}})();
+const CLAVE_ED=String(window.CLAVE_EDITOR||"CQ2027").trim().toUpperCase();
+async function esEditor(){
+  if(EDITOR)return true;
+  const v=await pedir("Solo los encargados pueden cambiar esto","Si eres encargado, escribe tu código:",true);
+  if(!v)return false;
+  if(v.trim().toUpperCase()===CLAVE_ED){EDITOR=true;try{localStorage.setItem("cq_editor","1")}catch(e){};toast("Listo, ya puedes hacer cambios");return true}
+  toast("Ese código no es correcto");return false;
+}
+["edit","editPart","editSem","editarEvento","nuevoCulto"].forEach(n=>{const f=window[n];if(typeof f!=="function")return;window[n]=async function(...a){if(await esEditor())return f.apply(this,a)}});
+
+/* ===== Deshacer ===== */
+let UNDO=[],UNDO_T=null,UNDOING=false;
+function ofrecerDeshacer(fn){if(UNDOING)return;UNDO.push(fn);let u=$("#undo");
+  if(!u){u=document.createElement("div");u.id="undo";u.innerHTML=`<span>Cambio guardado</span><button onclick="deshacer()">Deshacer</button>`;document.body.appendChild(u)}
+  u.classList.add("on");clearTimeout(UNDO_T);UNDO_T=setTimeout(()=>{u.classList.remove("on");UNDO=[]},9000)}
+async function deshacer(){const L=UNDO.slice().reverse();UNDO=[];clearTimeout(UNDO_T);const u=$("#undo");if(u)u.classList.remove("on");
+  UNDOING=true;try{for(const f of L)await f()}finally{UNDOING=false}toast("Cambio deshecho ✓")}
+
+/* ===== Lo de hoy (menú) ===== */
+function hoyCard(){
+  const t=hoyISO();const c=DATA.cultos.find(x=>x["Fecha"]>=t);if(!c)return "";
+  const es=c["Fecha"]===t,vie=c["Día"]==="Viernes";
+  const L=[["Dirigen",c["Anciano de turno"]],...(vie?[["Programa","Sociedad de Jóvenes"]]:[["Predica",c["Predicador"]],["Música especial",c["Canta (música especial)"]]])];
+  return `<button class="hoyc" onclick="PDATE='${c["Fecha"]}';goTab('programa')"><small>${es?"HOY":"PRÓXIMO CULTO"}</small><b>${esc(c["Día"])} ${fd(c["Fecha"])}</b>${c["Actividad especial"]?`<em>★ ${esc(c["Actividad especial"])}</em>`:""}
+  ${L.map(([k,v])=>`<div class="hl"><span>${k}</span>${v?esc(v):'<i>Por asignar</i>'}</div>`).join("")}<div class="hver">Ver el orden del culto ${svg("right")}</div></button>`;
+}
 
 load(false);
 pintarEstado();
