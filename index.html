@@ -302,6 +302,27 @@ main{padding-bottom:calc(env(safe-area-inset-bottom) + 110px)!important}
 @media print{.barra,.estado{display:none!important}}
 </style>
 <style>.pick.dias button{min-width:66px;padding:8px 10px}.pick.dias small{display:block;font-size:13px;font-weight:700}.pick.dias b{font-size:22px}</style>
+<style>
+/* ---------- v5: visitas con casillas ---------- */
+.vdash{background:#fff;border-radius:20px;padding:16px;margin-bottom:12px;box-shadow:0 1px 3px rgba(22,50,79,.10);display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.vnum{text-align:center;background:#E3F4EA;border-radius:16px;padding:12px}
+.vnum b{display:block;font-size:40px;font-weight:800;color:#17763F;line-height:1.1}
+.vnum span{font-size:16px;font-weight:700;color:#17763F}
+.vnum.falta{background:#FCEBD9}.vnum.falta b,.vnum.falta span{color:#A0521A}
+.vbar{grid-column:1/3;height:14px;background:var(--linea);border-radius:8px;overflow:hidden}
+.vbar i{display:block;height:100%;background:var(--verde);border-radius:8px}
+.vdash p{grid-column:1/3;margin:0;text-align:center;color:var(--suave);font-size:16px;font-weight:600}
+.vhint{color:var(--suave);font-size:16px;margin:0 0 8px}
+.vrow{cursor:default}
+.vrow.hecho{background:#F4FBF6}
+.vt{justify-content:flex-start!important;align-items:center!important;gap:12px!important}
+.vt b{flex:1;cursor:pointer}
+.vchk{width:40px;height:40px;flex:none;border-radius:12px;border:3px solid #B8C4CF;background:#fff;color:#fff;display:flex;align-items:center;justify-content:center;padding:0}
+.vchk.on{background:var(--verde);border-color:var(--verde)}
+.vchk svg{width:26px;height:26px;stroke-width:3}
+.vl{cursor:pointer}
+.agregar{color:var(--denim2);font-weight:700;text-decoration:underline}
+</style>
 </head>
 <body>
 <header>
@@ -350,9 +371,10 @@ I.spark='<path d="M12 3l1.8 5.2L19 10l-5.2 1.8L12 17l-1.8-5.2L5 10l5.2-1.8zM19 1
 const svg=n=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round">${I[n]}</svg>`;
 
 /* ===== Campos del Excel (hoja Cultos) ===== */
-const F=["Anciano de turno","Predicador","Canta (música especial)","Alabanza","Plataforma","Tesorería","Notas"];
-const LBL={"Anciano de turno":"Anciano(s) de turno","Predicador":"Predica","Canta (música especial)":"Canta (música especial)","Alabanza":"Alabanza","Plataforma":"Suben a plataforma","Tesorería":"Tesorería","Notas":"Notas"};
-const ICO={"Anciano de turno":"user","Predicador":"book","Canta (música especial)":"music","Alabanza":"mic","Plataforma":"group","Tesorería":"coin","Notas":"note"};
+const F=["Anciano de turno","Predicador","Canta (música especial)","Alabanza","Plataforma","Tesorería","Logística","Rincón infantil","Anuncios","Notas"];
+const SAB_ONLY=["Tesorería","Logística","Rincón infantil","Anuncios"];
+const LBL={"Anciano de turno":"Anciano(s) de turno","Predicador":"Predica","Canta (música especial)":"Canta (música especial)","Alabanza":"Alabanza","Plataforma":"Suben a plataforma","Tesorería":"Tesorería","Logística":"Logística","Rincón infantil":"Rincón infantil","Anuncios":"Responsable de anuncios","Notas":"Notas"};
+const ICO={"Anciano de turno":"user","Predicador":"book","Canta (música especial)":"music","Alabanza":"mic","Plataforma":"group","Tesorería":"coin","Logística":"group","Rincón infantil":"people","Anuncios":"mic","Notas":"note"};
 const MES=["enero","febrero","marzo","abril","mayo","junio","julio","agosto","septiembre","octubre","noviembre","diciembre"];
 const MES3=["ene","feb","mar","abr","may","jun","jul","ago","sep","oct","nov","dic"];
 const DIAS=["Domingo","Lunes","Martes","Miércoles","Jueves","Viernes","Sábado"];
@@ -366,6 +388,92 @@ const fdl=iso=>{const d=dt(iso);return DIAS[d.getDay()]+" "+d.getDate()+" de "+M
 const hoyISO=()=>{if(window.HOY)return window.HOY;const d=new Date();return d.getFullYear()+"-"+String(d.getMonth()+1).padStart(2,"0")+"-"+String(d.getDate()).padStart(2,"0")};
 const vacioHTML=(t,p,ic="inbox")=>`<div class="card empty"><div class="big">${svg(ic)}</div><b>${t}</b>${p?`<p>${p}</p>`:""}</div>`;
 const culto=f=>DATA.cultos.find(x=>x["Fecha"]===f);
+/* ===== Reporte semanal (lunes) ===== */
+const SEM_F=[["Oraremos por","Oraremos por","Ej.: Samuel Calderón y familia",false],["Reflexión bíblica","Reflexión bíblica de la semana","Escribe el versículo y la cita",true],["Información especial","Información especial de la semana","Avisos importantes para los ancianos",true]];
+let RWEEK=null;
+function semanaReporte(){const t=hoyISO();const c=DATA.cultos.find(x=>x["Fecha"]>=t);return c?+c["Semana"]:currentWeek()}
+function sabadoDe(w){const l=weeks().get(w)||[];return l.find(c=>c["Día"]==="Sábado")||l[l.length-1]}
+function rangoSemana(w){const l=weeks().get(w)||[];if(!l.length)return "";const fin=l[l.length-1]["Fecha"];const d=dt(fin);const lun=new Date(d);lun.setDate(d.getDate()-((d.getDay()+6)%7));const ini=lun.toISOString().slice(0,10);const a=ini<l[0]["Fecha"]?ini:l[0]["Fecha"];return rangoTxt(a,fin)}
+function renderReporte(){
+  if(RWEEK==null) RWEEK=semanaReporte();
+  const ks=[...weeks().keys()],i=ks.indexOf(RWEEK),l=weeks().get(RWEEK)||[],s=sabadoDe(RWEEK)||{};
+  let h=`<div class="weeknav"><button onclick="repWeek(-1)" ${i<=0?"disabled":""}>${svg("left")}</button><div class="lbl"><small>Reporte de la semana</small><b>${rangoSemana(RWEEK)}</b></div><button onclick="repWeek(1)" ${i>=ks.length-1?"disabled":""}>${svg("right")}</button></div><div style="height:12px"></div>`;
+  if(!l.length){$("#main").innerHTML=h+vacioHTML("Todavía no hay nada para mostrar","");return}
+  h+=`<div class="day">`;
+  for(const [k,lbl,ph,big] of SEM_F){const v=s[k]||"";h+=`<div class="row" onclick="editSem('${k}')"><div class="ico">${svg(k==="Oraremos por"?"people":k==="Reflexión bíblica"?"book":"star")}</div><div class="tx"><div class="k">${lbl}</div><div class="v ${v?"":"vacio"}">${v?esc(v):VACIO}</div></div><div class="mas">${svg(v?"pen":"plus")}</div></div>`}
+  h+=`</div><p class="vhint">Lo demás (predicadores, música, tesorería, logística…) sale de cada culto en «Programa de la semana».</p>`;
+  h+=`<button class="btn main" onclick="exportarReporte('png')">${svg("img")}Descargar imagen del reporte</button><button class="btn sec" onclick="exportarReporte('pdf')">${svg("pdf")}Descargar PDF</button>`;
+  $("#main").innerHTML=h;
+}
+function repWeek(d){const ks=[...weeks().keys()];const i=ks.indexOf(RWEEK)+d;if(i>=0&&i<ks.length)RWEEK=ks[i];render();scrollTo(0,0)}
+function editSem(k){const s=sabadoDe(RWEEK);const [,lbl,ph,big]=SEM_F.find(x=>x[0]===k);const v=s[k]||"";
+  openSheet(`<h3>${lbl}</h3><p class="sub">Semana ${rangoSemana(RWEEK)}</p>${big?`<textarea id="ev" placeholder="${ph}">${esc(v)}</textarea>`:`<input id="ev" value="${esc(v)}" placeholder="${ph}" autocomplete="off">`}<button class="btn main" onclick="saveField('${s["Fecha"]}','${k}')">Guardar</button><button class="btn sec" onclick="closeSheet()">Cancelar</button>`)}
+async function dibujarReporte(){
+  try{await Promise.all(["400","600","700","800"].map(w=>document.fonts.load(w+" 30px 'Noto Sans'")))}catch(e){}
+  const l=weeks().get(RWEEK)||[],s=sabadoDe(RWEEK)||{};
+  const W=1080,M=56,F="'Noto Sans',Arial,sans-serif";
+  const DEN="#16324F",DEN2="#24507A",ORO="#C79A2B",TIN="#1B2733",SUA="#5F6E7C",PAP="#F5F3EE",ROJ="#9B2C1F";
+  const cv=document.createElement("canvas"),ctx=cv.getContext("2d");
+  const campos=c=>[["Predica",c["Predicador"]],["Parte musical",c["Canta (música especial)"]],...(c["Día"]==="Sábado"?[["Rincón infantil",c["Rincón infantil"]],["Anuncios",c["Anuncios"]],["Logística",c["Logística"]]]:[])].map(([a,b])=>[a,b||"Por asignar"]);
+  const cw=W-M*2;
+  // medir
+  ctx.font=`600 25px ${F}`;
+  const dias=l.map(c=>({c,f:campos(c).map(([a,b])=>[a,wrap(ctx,b,cw-300)])}));
+  const blocks=[];
+  ctx.font=`italic 400 25px ${F}`;const refl=s["Reflexión bíblica"]?wrap(ctx,s["Reflexión bíblica"],cw-60):[];
+  ctx.font=`600 24px ${F}`;const inf=s["Información especial"]?wrap(ctx,s["Información especial"],cw-60):[];
+  let H=300+110+130;
+  dias.forEach(d=>{H+=70+d.f.reduce((a,[,v])=>a+v.length*34+14,0)+24});
+  if(s["Oraremos por"])H+=120; if(refl.length)H+=90+refl.length*36; if(inf.length)H+=90+inf.length*34; H+=150;
+  cv.width=W;cv.height=H;ctx.fillStyle=PAP;ctx.fillRect(0,0,W,H);
+  // encabezado
+  ctx.fillStyle=DEN;ctx.fillRect(0,0,W,240);ctx.fillStyle=ORO;ctx.fillRect(W-14,0,14,240);
+  ctx.fillStyle="#fff";rr(ctx,M,56,128,128,30);ctx.fill();
+  if(LOGO){const k=Math.min(106/LOGO.naturalWidth,106/LOGO.naturalHeight);ctx.drawImage(LOGO,M+64-LOGO.naturalWidth*k/2,120-LOGO.naturalHeight*k/2,LOGO.naturalWidth*k,LOGO.naturalHeight*k)}
+  else{ctx.save();rr(ctx,M,56,128,128,30);ctx.clip();ctx.fillStyle=ORO;ctx.fillRect(M+112,56,16,128);ctx.restore();ctx.fillStyle=DEN;ctx.font=`800 54px ${F}`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("CQ",M+57,122);ctx.textAlign="left";ctx.textBaseline="alphabetic"}
+  ctx.fillStyle=ORO;ctx.font=`700 21px ${F}`;ctx.fillText("IGLESIA ADVENTISTA DEL SÉPTIMO DÍA",M+156,100);
+  ctx.fillStyle="#fff";ctx.font=`800 46px ${F}`;ctx.fillText("Información semanal",M+156,156);
+  ctx.fillStyle="rgba(255,255,255,.75)";ctx.font=`400 23px ${F}`;ctx.fillText("Para ancianos y junta · "+CONFIG.corto,M+156,194);
+  for(let k=0;k<7;k++){ctx.fillStyle=k===6?ORO:"rgba(22,50,79,.14)";ctx.fillRect(k*(W/7)+2,240,W/7-4,10)}
+  let y=320;ctx.fillStyle=ORO;ctx.font=`800 23px ${F}`;ctx.fillText("SEMANA "+RWEEK,M,y);
+  y+=58;ctx.fillStyle=DEN;ctx.font=`800 48px ${F}`;ctx.fillText(rangoSemana(RWEEK)+" de "+CONFIG.anio,M,y);
+  // tarjetas: ancianos de turno y tesorería
+  y+=32;const half=(cw-20)/2;
+  [["Ancianos de turno",(l.find(c=>c["Anciano de turno"])||{})["Anciano de turno"]],["Tesorería",s["Tesorería"]]].forEach(([a,b],k)=>{const x=M+k*(half+20);
+    ctx.fillStyle="#fff";rr(ctx,x,y,half,96,18);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(x,y+18,6,60);
+    ctx.fillStyle=SUA;ctx.font=`700 19px ${F}`;ctx.fillText(a.toUpperCase(),x+26,y+36);
+    ctx.fillStyle=TIN;ctx.font=`700 25px ${F}`;ctx.fillText(wrap(ctx,b||"Por asignar",half-40)[0],x+26,y+74)});
+  y+=130;
+  // días
+  for(const d of dias){
+    const hh=70+d.f.reduce((a,[,v])=>a+v.length*34+14,0);
+    ctx.fillStyle="#fff";rr(ctx,M,y,cw,hh,20);ctx.fill();
+    ctx.fillStyle=d.c["Día"]==="Sábado"?DEN:DEN2;rr(ctx,M,y,cw,56,20);ctx.fill();ctx.fillRect(M,y+30,cw,26);
+    ctx.fillStyle="#fff";ctx.font=`800 25px ${F}`;ctx.fillText(fdl(d.c["Fecha"]),M+24,y+37);
+    if(d.c["Actividad especial"]){ctx.font=`600 19px ${F}`;ctx.fillStyle="#F3D27A";const t=wrap(ctx,"★ "+d.c["Actividad especial"],cw*0.45)[0];ctx.textAlign="right";ctx.fillText(t,M+cw-20,y+36);ctx.textAlign="left"}
+    let yy=y+92;
+    for(const [a,v] of d.f){ctx.fillStyle=SUA;ctx.font=`700 20px ${F}`;ctx.fillText(a.toUpperCase(),M+24,yy);
+      ctx.font=`600 25px ${F}`;v.forEach((t,j)=>{ctx.fillStyle=t==="Por asignar"?"#9AA6B1":TIN;ctx.fillText(t,M+280,yy+j*34)});yy+=v.length*34+14}
+    y+=hh+24;
+  }
+  if(s["Oraremos por"]){ctx.fillStyle="#fff";rr(ctx,M,y,cw,96,18);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(M,y+18,6,60);
+    ctx.fillStyle=SUA;ctx.font=`700 19px ${F}`;ctx.fillText("ORAREMOS POR",M+26,y+36);ctx.fillStyle=TIN;ctx.font=`700 26px ${F}`;ctx.fillText(wrap(ctx,s["Oraremos por"],cw-50)[0],M+26,y+74);y+=120}
+  if(refl.length){const hh=70+refl.length*36;ctx.fillStyle="#fff";rr(ctx,M,y,cw,hh,18);ctx.fill();ctx.fillStyle=DEN2;ctx.fillRect(M,y+18,6,hh-36);
+    ctx.fillStyle=SUA;ctx.font=`700 19px ${F}`;ctx.fillText("REFLEXIÓN BÍBLICA DE LA SEMANA",M+26,y+36);ctx.fillStyle=TIN;ctx.font=`italic 400 25px ${F}`;refl.forEach((t,j)=>ctx.fillText(t,M+30,y+76+j*36));y+=hh+20}
+  if(inf.length){const hh=70+inf.length*34;ctx.fillStyle="#FBF3DE";rr(ctx,M,y,cw,hh,18);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(M,y+18,6,hh-36);
+    ctx.fillStyle="#8A6512";ctx.font=`700 19px ${F}`;ctx.fillText("INFORMACIÓN ESPECIAL DE LA SEMANA",M+26,y+36);ctx.fillStyle=ROJ;ctx.font=`600 24px ${F}`;inf.forEach((t,j)=>ctx.fillText(t,M+30,y+74+j*34));y+=hh+20}
+  ctx.fillStyle=DEN;ctx.fillRect(0,H-90,W,90);ctx.fillStyle=ORO;ctx.fillRect(0,H-90,W,6);
+  ctx.fillStyle="#fff";ctx.font=`700 24px ${F}`;ctx.textAlign="center";ctx.fillText("Ancianato "+CONFIG.anio+" · "+CONFIG.iglesia,W/2,H-38);ctx.textAlign="left";
+  return cv;
+}
+async function exportarReporte(tipo){
+  toast("Preparando…");const cv=await dibujarReporte();const nom="Reporte_semana_"+RWEEK;
+  if(tipo==="png"){const blob=await new Promise(r=>cv.toBlob(r,"image/png"));mostrar(blob,nom+".png",cv.toDataURL("image/png"));return}
+  try{await cargarJsPDF()}catch(e){toast("No se pudo preparar el PDF. Usa la imagen.");return}
+  const {jsPDF}=window.jspdf;const w=612,h=w*cv.height/cv.width;const doc=new jsPDF({unit:"pt",format:[w,h]});doc.addImage(cv.toDataURL("image/jpeg",0.92),"JPEG",0,0,w,h);
+  mostrar(doc.output("blob"),nom+".pdf",cv.toDataURL("image/png"));
+}
+
 /* ===== Sin conexión: cola de cambios y actualización automática ===== */
 let COLA=(()=>{try{return JSON.parse(localStorage.getItem("cq_cola")||"[]")}catch(e){return []}})();
 function guardarCola(){try{localStorage.setItem("cq_cola",JSON.stringify(COLA))}catch(e){};pintarEstado()}
@@ -481,16 +589,27 @@ async function renderVisitas(){
   let h=`<div class="lbl2">Anciano</div><select class="big" onchange="VWHO=this.value;render()"><option value="">Escoge un anciano</option>${names().map(n=>`<option ${n===VWHO?"selected":""}>${esc(n)}</option>`).join("")}</select>`;
   if(!VWHO){$("#main").innerHTML+=h+vacioHTML("Escoge tu nombre","Así ves los hermanos que te toca visitar.","user");return}
   const L=VIS.filter(v=>v["Anciano"]===VWHO); const hechas=L.filter(v=>v["Última visita"]).length;
-  h+=`<div class="resumen"><div><b>${L.length}</b><span>hermanos</span></div><div><b style="color:var(--verde)">${hechas}</b><span>visitados</span></div><div><b style="color:#B5651D">${L.length-hechas}</b><span>por visitar</span></div></div>`;
+  const pct=L.length?Math.round(hechas*100/L.length):0;
+  h+=`<div class="vdash"><div class="vnum"><b>${hechas}</b><span>visitados</span></div><div class="vnum falta"><b>${L.length-hechas}</b><span>por visitar</span></div><div class="vbar"><i style="width:${pct}%"></i></div><p>${hechas} de ${L.length} hermanos · ${pct}%</p></div>`;
   if(!L.length) h+=vacioHTML("Todavía no hay nada para mostrar","Este anciano no tiene hermanos asignados.");
-  else{h+=`<div class="card" style="padding:0;overflow:hidden">`;
-    for(const v of L){const tel=(v["Teléfono"]||"").replace(/[^\d+]/g,"");
-      h+=`<div class="vrow" onclick="editarVisita(${v._fila})"><div class="vt"><b>${esc(v["Hermano"])}</b>${v["Última visita"]?`<span class="chip ok">Visitado ${esc(fdCorta(v["Última visita"]))}</span>`:`<span class="chip pend">Por visitar</span>`}</div>
-      ${v["Dirección"]?`<div class="vl">${svg("home")}${esc(v["Dirección"])}</div>`:""}${v["Grupo pequeño"]?`<div class="vl">${svg("people")}${esc(v["Grupo pequeño"])}${v["Líder del grupo"]?" · "+esc(v["Líder del grupo"]):""}</div>`:""}${v["Notas"]?`<div class="vl">${svg("note")}${esc(v["Notas"])}</div>`:""}
-      ${tel?`<a class="tel" href="tel:${tel}" onclick="event.stopPropagation()">${svg("phone")}Llamar ${esc(v["Teléfono"])}</a>`:""}</div>`}
+  else{h+=`<p class="vhint">Marca la casilla cuando visites a un hermano.</p><div class="card" style="padding:0;overflow:hidden">`;
+    for(const v of L){const tel=(v["Teléfono"]||"").replace(/[^\d+]/g,"");const ok=!!v["Última visita"];
+      h+=`<div class="vrow ${ok?"hecho":""}"><div class="vt"><button class="vchk ${ok?"on":""}" onclick="marcarVisita(${v._fila})" aria-label="Marcar visitado">${ok?svg("check"):""}</button><b onclick="editarVisita(${v._fila})">${esc(v["Hermano"])}</b>${ok?`<span class="chip ok">${esc(fdCorta(v["Última visita"]))}</span>`:""}</div>
+      <div class="vl" onclick="editarVisita(${v._fila})">${svg("home")}${v["Dirección"]?esc(v["Dirección"]):'<span class="agregar">Agregar dirección</span>'}</div>
+      ${v["Grupo pequeño"]?`<div class="vl">${svg("people")}${esc(v["Grupo pequeño"])}${v["Líder del grupo"]?" · "+esc(v["Líder del grupo"]):""}</div>`:""}${v["Notas"]?`<div class="vl">${svg("note")}${esc(v["Notas"])}</div>`:""}
+      ${tel?`<a class="tel" href="tel:${tel}">${svg("phone")}Llamar ${esc(v["Teléfono"])}</a>`:`<div class="vl" onclick="editarVisita(${v._fila})">${svg("phone")}<span class="agregar">Agregar teléfono</span></div>`}</div>`}
     h+=`</div>`}
   h+=`<button class="btn sec noprint" onclick="editarVisita(-1)">${svg("plus")}Agregar un hermano</button>`;
   $("#main").innerHTML+=h;
+}
+async function marcarVisita(fila){
+  const v=VIS.find(x=>x._fila===fila); if(!v)return;
+  const val=v["Última visita"]?"":hoyISO(); v["Última visita"]=val;
+  try{localStorage.setItem("cq_vis",JSON.stringify(VIS))}catch(e){}
+  const y=scrollY; render(); setTimeout(()=>scrollTo(0,y),0);
+  toast(val?"Marcado como visitado ✓":"Desmarcado");
+  try{const r=await api({type:"visita",fila,datos:{"Última visita":val},clave:clave()});if(r.queued)toast("Guardado en el teléfono; se enviará al volver la señal")}
+  catch(e){toast("No se pudo guardar: "+e.message)}
 }
 function fdCorta(iso){return /^\d{4}-\d{2}-\d{2}$/.test(iso)?dt(iso).getDate()+" "+MES3[dt(iso).getMonth()]:iso}
 function editarVisita(fila){
@@ -520,6 +639,7 @@ $("#btnSync").innerHTML=svg("sync");
 const MENU=[
  ["semana","cal","Programa de la semana","Quién dirige, predica y canta cada día"],
  ["programa","list","Programa del día","Orden del culto con horas · imagen y PDF"],
+ ["reporte","share","Reporte semanal","Imagen para la junta y los ancianos (lunes)"],
  ["ancianos","people","Itinerario de ancianos","Las parejas del año, mes por mes"],
  ["tesoreria","coin","Itinerario de tesorería","Quién acompaña la tesorería cada sábado"],
  ["calendario","star","Calendario de actividades","Asociación e iglesia: Santa Cena, juntas, campañas"],
@@ -589,7 +709,7 @@ function render(){
   if(MONTH==null) MONTH=currentMonth();
   const titulo=TAB!=="menu"?`<h1 class="ptitle">${(MENU.find(m=>m[0]===TAB)||[])[2]||""}</h1>`:"";
   if(TAB==="visitas"){$("#main").innerHTML=titulo;renderVisitas();pintarNav();return}
-  (({menu:renderMenu,semana:renderWeek,mes:renderMonth,programa:renderProg,ancianos:()=>renderItin("ancianos"),tesoreria:()=>renderItin("tesoreria"),yo:renderYo,revisar:renderRevisar,calendario:renderCalendario,deptos:renderDeptos})[TAB]||renderMenu)();
+  (({menu:renderMenu,semana:renderWeek,mes:renderMonth,programa:renderProg,ancianos:()=>renderItin("ancianos"),tesoreria:()=>renderItin("tesoreria"),yo:renderYo,revisar:renderRevisar,calendario:renderCalendario,deptos:renderDeptos,reporte:renderReporte})[TAB]||renderMenu)();
   if(titulo) $("#main").insertAdjacentHTML("afterbegin",titulo);
   pintarNav();
 }
@@ -613,10 +733,12 @@ function defaultTpl(c){
 }
 function savedProg(f){return DATA.programas.filter(x=>x["Fecha"]===f).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0))}
 function tplRows(name){return DATA.plantillas.filter(t=>t["Plantilla"]===name).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0)).map(t=>({Bloque:t["Bloque"]||"",Hora:t["Hora"]||"",Minutos:t["Minutos"]||"",Parte:t["Parte"]||"",Responsable:"",Notas:""}))}
+/* Responsables fijos: dedicaciones a los ancianos de turno; oración por las familias a anciano de turno y Hogar y Familia */
+function autoResp(rows,f){const c=culto(f)||{};const t=c["Anciano de turno"]||"Ancianos de turno";return rows.map(r=>{if(r.Responsable)return r;if(/dedicaci/i.test(r.Parte))return {...r,Responsable:t};if(/familias/i.test(r.Parte)&&/oraci/i.test(r.Parte))return {...r,Responsable:t+" y Hogar y Familia"};return r})}
 function progOf(f){
   const s=savedProg(f); const c=culto(f)||{};
   if(s.length) return {tpl:s[0]["Plantilla"]||defaultTpl(c),rows:s.map(x=>({Bloque:x["Bloque"]||"",Hora:x["Hora"]||"",Minutos:x["Minutos"]||"",Parte:x["Parte"]||"",Responsable:x["Responsable"]||"",Notas:x["Notas"]||""})),saved:true};
-  const t=defaultTpl(c); return {tpl:t,rows:tplRows(t),saved:false};
+  const t=defaultTpl(c); return {tpl:t,rows:autoResp(tplRows(t),f),saved:false};
 }
 function parseHora(s){const m=String(s||"").trim().match(/^(\d{1,2}):(\d{2})\s*([ap])?/i);if(!m)return null;let h=+m[1];const mi=+m[2],ap=(m[3]||"").toLowerCase();if(ap==="p"&&h<12)h+=12;if(ap==="a"&&h===12)h=0;if(!ap&&h<7)h+=12;return h*60+mi}
 function fmtHora(t){if(t==null)return "";const h=Math.floor(t/60)%24,m=t%60;if(h===12&&m===0)return "12:00 m.";const ap=h>=12?"p.m.":"a.m.";const h12=((h+11)%12)+1;return `${h12}:${String(m).padStart(2,"0")} ${ap}`}
@@ -631,7 +753,7 @@ function renderWeek(){
   if(!list.length) h+=vacioHTML("Todavía no hay nada para mostrar","Esta semana no tiene cultos en el calendario.");
   for(const c of list){
     const d=dt(c["Fecha"]); const sab=c["Día"]==="Sábado";
-    const fields=F.filter(f=>f!=="Tesorería"||sab);
+    const fields=F.filter(f=>!SAB_ONLY.includes(f)||sab);
     const ep=estadoProg(c["Fecha"]);
     h+=`<div class="day ${sab?"sab":""}"><div class="dh"><div class="dnum"><b>${d.getDate()}</b><span>${MES3[d.getMonth()]}</span></div><div class="dname"><b>${esc(c["Día"])}</b><span>${fd(c["Fecha"])}</span></div>${c["Fecha"]===hoy?'<span class="hoy">HOY</span>':""}</div>`;
     if(c["Actividad especial"]) h+=`<div class="act">${svg("star")}${esc(c["Actividad especial"])}</div>`;
@@ -714,7 +836,7 @@ function renderProg(){
   const evs=(DATA.calendario||[]).filter(e=>e["Fecha"]===PDATE||(e["Hasta"]&&e["Fecha"]<=PDATE&&e["Hasta"]>=PDATE));
   if(evs.length) h+=`<div class="aviso"><b>También este día:</b><br>${evs.map(e=>"• "+esc(e["Actividad"])).join("<br>")}</div>`;
   h+=`<div class="day ${c["Día"]==="Sábado"?"sab":""}">`;
-  for(const f of F.filter(f=>f!=="Tesorería"||c["Día"]==="Sábado")){const v=c[f];
+  for(const f of F.filter(f=>!SAB_ONLY.includes(f)||c["Día"]==="Sábado")){const v=c[f];
     h+=`<div class="row" onclick="edit('${PDATE}','${f}')"><div class="ico">${svg(ICO[f])}</div><div class="tx"><div class="k">${LBL[f]}</div><div class="v ${v?"":"vacio"}">${v?esc(v):VACIO}</div></div><div class="mas">${svg(v?"pen":"plus")}</div></div>`}
   h+=`</div><div class="sub2">${svg("list")}Orden del culto</div>`;
   h+=`<div class="lbl2 noprint">Tipo de programa</div><select class="big noprint" onchange="cambiarTpl(this.value)">${tplNames().map(t=>`<option ${t===p.tpl?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
@@ -741,7 +863,7 @@ async function guardarProg(tpl,rows,msg){
 async function cambiarTpl(t){
   const p=progOf(PDATE);
   if(p.saved&&p.rows.some(r=>r.Responsable)&&!await pedir("¿Cambiar el programa?","Este día ya tiene responsables asignados. Si lo cambias por «"+t+"» se pierden.",false))return render();
-  guardarProg(t,tplRows(t),"Programa «"+t+"» listo ✓");
+  guardarProg(t,autoResp(tplRows(t),PDATE),"Programa «"+t+"» listo ✓");
 }
 function editPart(i){
   const p=progOf(PDATE); const x=i<0?{Bloque:(p.rows[p.rows.length-1]||{}).Bloque||"",Hora:"",Minutos:"5",Parte:"",Responsable:""}:p.rows[i];
@@ -782,53 +904,70 @@ function rr(ctx,x,y,w,h,r){ctx.beginPath();ctx.moveTo(x+r,y);ctx.arcTo(x+w,y,x+w
 async function dibujar(){
   try{await Promise.all(["400","600","700","800"].map(w=>document.fonts.load(w+" 30px 'Noto Sans'")))}catch(e){}
   const c=culto(PDATE),p=progOf(PDATE),hs=horas(p.rows),fin=finDe(p.rows);
-  const W=1080,M=64,F="'Noto Sans',Arial,sans-serif";
+  const W=1080,M=56,F="'Noto Sans',Arial,sans-serif";
+  const DEN="#16324F",DEN2="#24507A",ORO="#C79A2B",TIN="#1B2733",SUA="#5F6E7C",LIN="#E4E7EB",CIE="#E8EFF6",PAP="#F5F3EE";
   const cv=document.createElement("canvas"),ctx=cv.getContext("2d");
-  const DEN="#16324F",DEN2="#24507A",ORO="#C79A2B",TIN="#1B2733",SUA="#5F6E7C",LIN="#E4E7EB";
-  // medir
-  const colH=170,colR=W-M*2-colH-24;
-  ctx.font=`700 30px ${F}`;
-  const items=[];let blk="";p.rows.forEach((x,i)=>{if(x.Bloque&&x.Bloque!==blk){items.push({blk:x.Bloque});blk=x.Bloque}
-    ctx.font=`700 30px ${F}`;const L=wrap(ctx,x.Parte,colR);ctx.font=`400 27px ${F}`;const R=wrap(ctx,x.Responsable||"Por asignar",colR);items.push({i,L,R,h:L.length*38+R.length*35+34})});
-  let H=420+(c["Actividad especial"]?56:0)+150;items.forEach(it=>H+=it.blk?78:it.h);H+=200;
+  // datos del día (solo los que tienen algo)
+  const info=[["Ancianos de turno",c["Anciano de turno"]],["Predica",c["Predicador"]],["Canta",c["Canta (música especial)"]],["Tesorería",c["Día"]==="Sábado"?c["Tesorería"]:""],["Plataforma",c["Plataforma"]],["Logística",c["Día"]==="Sábado"?c["Logística"]:""],["Alabanza",c["Alabanza"]]].filter(x=>x[1]);
+  // medir partes
+  const colT=150,colX=M+colT+28,colW=W-colX-M-20;
+  const items=[];let blk="";
+  p.rows.forEach((x,i)=>{
+    if(x.Bloque&&x.Bloque!==blk){items.push({blk:x.Bloque});blk=x.Bloque}
+    ctx.font=`700 28px ${F}`;const L=wrap(ctx,x.Parte,colW);
+    ctx.font=`600 24px ${F}`;const R=x.Responsable?wrap(ctx,x.Responsable,colW):[];
+    ctx.font=`italic 400 21px ${F}`;const N=x.Notas?wrap(ctx,x.Notas,colW):[];
+    items.push({i,L,R,N,h:22+L.length*36+R.length*32+N.length*28+18});
+  });
+  ctx.font=`600 22px ${F}`;
+  const infoRows=Math.ceil(info.length/2);
+  let H=300+90+(c["Actividad especial"]?52:0)+(info.length?infoRows*92+40:0)+30;
+  items.forEach(it=>H+=it.blk?84:it.h); H+=150;
   cv.width=W;cv.height=H;
-  ctx.fillStyle="#F5F3EE";ctx.fillRect(0,0,W,H);
+  ctx.fillStyle=PAP;ctx.fillRect(0,0,W,H);
   // encabezado
-  ctx.fillStyle=DEN;ctx.fillRect(0,0,W,250);
-  for(let k=0;k<7;k++){ctx.fillStyle=k===6?ORO:"rgba(22,50,79,.14)";ctx.fillRect(k*(W/7)+2,250,W/7-4,10)}
-  ctx.fillStyle="#fff";rr(ctx,M,62,126,126,28);ctx.fill();
-  if(LOGO){const s=Math.min(104/LOGO.naturalWidth,104/LOGO.naturalHeight);ctx.drawImage(LOGO,M+63-LOGO.naturalWidth*s/2,125-LOGO.naturalHeight*s/2,LOGO.naturalWidth*s,LOGO.naturalHeight*s)}
-  else{ctx.save();rr(ctx,M,62,126,126,28);ctx.clip();ctx.fillStyle=ORO;ctx.fillRect(M+126-16,62,16,126);ctx.restore();ctx.fillStyle=DEN;ctx.font=`800 54px ${F}`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("CQ",M+56,128);ctx.textAlign="left"}
-  ctx.textBaseline="alphabetic";
-  ctx.fillStyle=ORO;ctx.font=`700 22px ${F}`;ctx.fillText("IGLESIA ADVENTISTA DEL SÉPTIMO DÍA",M+156,108);
-  ctx.fillStyle="#fff";ctx.font=`800 50px ${F}`;ctx.fillText(CONFIG.corto,M+156,166);
-  ctx.fillStyle="rgba(255,255,255,.75)";ctx.font=`400 24px ${F}`;ctx.fillText("Ancianato "+CONFIG.anio,M+156,204);
-  // título
-  let y=330;
-  ctx.fillStyle=ORO;ctx.font=`800 24px ${F}`;ctx.fillText(("Programa · "+(p.tpl||c["Día"])).toUpperCase(),M,y);
+  ctx.fillStyle=DEN;ctx.fillRect(0,0,W,240);
+  ctx.fillStyle=ORO;ctx.fillRect(W-14,0,14,240);
+  ctx.fillStyle="#fff";rr(ctx,M,56,128,128,30);ctx.fill();
+  if(LOGO){const s=Math.min(106/LOGO.naturalWidth,106/LOGO.naturalHeight);ctx.drawImage(LOGO,M+64-LOGO.naturalWidth*s/2,120-LOGO.naturalHeight*s/2,LOGO.naturalWidth*s,LOGO.naturalHeight*s)}
+  else{ctx.save();rr(ctx,M,56,128,128,30);ctx.clip();ctx.fillStyle=ORO;ctx.fillRect(M+128-16,56,16,128);ctx.restore();ctx.fillStyle=DEN;ctx.font=`800 54px ${F}`;ctx.textAlign="center";ctx.textBaseline="middle";ctx.fillText("CQ",M+57,122);ctx.textAlign="left";ctx.textBaseline="alphabetic"}
+  ctx.fillStyle=ORO;ctx.font=`700 21px ${F}`;ctx.fillText("IGLESIA ADVENTISTA DEL SÉPTIMO DÍA",M+156,100);
+  ctx.fillStyle="#fff";ctx.font=`800 50px ${F}`;ctx.fillText(CONFIG.corto,M+156,158);
+  ctx.fillStyle="rgba(255,255,255,.75)";ctx.font=`400 23px ${F}`;ctx.fillText("Orden de culto · Ancianato "+CONFIG.anio,M+156,196);
+  for(let k=0;k<7;k++){ctx.fillStyle=k===6?ORO:"rgba(22,50,79,.14)";ctx.fillRect(k*(W/7)+2,240,W/7-4,10)}
+  // fecha
+  let y=320;
+  ctx.fillStyle=ORO;ctx.font=`800 23px ${F}`;ctx.fillText(((p.tpl||c["Día"])+(hs[0]!=null&&fin!=null?"  ·  "+fmtHora(hs[0])+" – "+fmtHora(fin):"")).toUpperCase(),M,y);
   y+=60;ctx.fillStyle=DEN;ctx.font=`800 50px ${F}`;ctx.fillText(fdl(PDATE),M,y);
-  if(c["Actividad especial"]){y+=52;ctx.fillStyle="#8A6512";ctx.font=`700 28px ${F}`;ctx.fillText("★ "+c["Actividad especial"],M,y)}
-  // datos
-  y+=40;ctx.fillStyle="#fff";rr(ctx,M,y,W-M*2,110,22);ctx.fill();
-  ctx.fillStyle=SUA;ctx.font=`600 22px ${F}`;ctx.fillText("DIRIGEN",M+28,y+40);ctx.fillText("HORARIO",M+(W-M*2)*0.64,y+40);
-  ctx.fillStyle=TIN;ctx.font=`700 26px ${F}`;const dir=wrap(ctx,c["Anciano de turno"]||"Por asignar",(W-M*2)*0.58)[0];ctx.fillText(dir,M+28,y+80);
-  ctx.fillText(hs[0]!=null&&fin!=null?fmtHora(hs[0])+" – "+fmtHora(fin):"—",M+(W-M*2)*0.64,y+80);
-  y+=150;
+  if(c["Actividad especial"]){y+=50;ctx.fillStyle="#8A6512";ctx.font=`700 26px ${F}`;ctx.fillText("★ "+wrap(ctx,c["Actividad especial"],W-M*2)[0],M,y)}
+  // tarjetas de datos del día
+  if(info.length){
+    y+=34;const cw=(W-M*2-20)/2;
+    info.forEach((d,k)=>{const cx=M+(k%2)*(cw+20),cy=y+Math.floor(k/2)*92;
+      ctx.fillStyle="#fff";rr(ctx,cx,cy,cw,78,18);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(cx,cy+16,6,46);
+      ctx.fillStyle=SUA;ctx.font=`700 18px ${F}`;ctx.fillText(d[0].toUpperCase(),cx+24,cy+30);
+      ctx.fillStyle=TIN;ctx.font=`700 24px ${F}`;ctx.fillText(wrap(ctx,d[1],cw-40)[0],cx+24,cy+62)});
+    y+=infoRows*92;
+  }
+  y+=30;
   // partes
+  let zebra=0;
   for(const it of items){
-    if(it.blk){y+=18;ctx.fillStyle=ORO;ctx.font=`800 24px ${F}`;ctx.fillText(it.blk.toUpperCase(),M,y+30);ctx.fillStyle=ORO;ctx.fillRect(M,y+44,60,4);y+=60;continue}
+    if(it.blk){y+=16;ctx.fillStyle=DEN;rr(ctx,M,y,W-M*2,56,16);ctx.fill();ctx.fillStyle=ORO;ctx.fillRect(M+22,y+18,6,20);
+      ctx.fillStyle="#fff";ctx.font=`800 24px ${F}`;ctx.fillText(it.blk.toUpperCase(),M+42,y+37);y+=68;zebra=0;continue}
     const x=p.rows[it.i];
-    ctx.fillStyle=DEN;ctx.font=`800 30px ${F}`;const ht=hs[it.i]!=null?fmtHora(hs[it.i]):"";ctx.fillText(ht.split(" ")[0]||"",M,y+38);
-    ctx.fillStyle=SUA;ctx.font=`600 20px ${F}`;ctx.fillText(ht.split(" ")[1]||"",M,y+64);
-    let yy=y+38;ctx.fillStyle=TIN;ctx.font=`700 30px ${F}`;it.L.forEach(l=>{ctx.fillText(l,M+colH+24,yy);yy+=38});
-    ctx.fillStyle=x.Responsable?DEN2:"#9AA6B1";ctx.font=`${x.Responsable?"600":"italic 400"} 27px ${F}`;it.R.forEach(l=>{ctx.fillText(l,M+colH+24,yy-4);yy+=35});
-    y+=it.h;ctx.fillStyle=LIN;ctx.fillRect(M,y-12,W-M*2,2);
+    if(zebra++%2===0){ctx.fillStyle="#fff";rr(ctx,M,y,W-M*2,it.h-6,14);ctx.fill()}
+    const ht=hs[it.i]!=null?fmtHora(hs[it.i]):"";
+    if(ht){ctx.fillStyle=CIE;rr(ctx,M+14,y+16,colT,44,22);ctx.fill();ctx.fillStyle=DEN;ctx.font=`800 22px ${F}`;ctx.textAlign="center";ctx.fillText(ht.replace(" a.m.","").replace(" p.m.","").replace(" m.",""),M+14+colT/2,y+46);ctx.textAlign="left"}
+    let yy=y+46;ctx.fillStyle=TIN;ctx.font=`700 28px ${F}`;it.L.forEach(l=>{ctx.fillText(l,colX,yy);yy+=36});
+    ctx.fillStyle=DEN2;ctx.font=`600 24px ${F}`;it.R.forEach(l=>{ctx.fillText(l,colX,yy-4);yy+=32});
+    ctx.fillStyle=SUA;ctx.font=`italic 400 21px ${F}`;it.N.forEach(l=>{ctx.fillText(l,colX,yy-6);yy+=28});
+    y+=it.h;
   }
   // pie
-  y+=30;ctx.fillStyle=SUA;ctx.font=`600 24px ${F}`;
-  const pie=[c["Predicador"]?"Predica: "+c["Predicador"]:"",c["Tesorería"]?"Tesorería: "+c["Tesorería"]:""].filter(Boolean).join("   ·   ");
-  if(pie)ctx.fillText(pie,M,y+10);
-  ctx.fillStyle=DEN;ctx.fillRect(0,H-70,W,70);ctx.fillStyle="#fff";ctx.font=`600 22px ${F}`;ctx.textAlign="center";ctx.fillText(CONFIG.iglesia+" · ¡Bienvenidos a la casa de Dios!",W/2,H-27);ctx.textAlign="left";
+  ctx.fillStyle=DEN;ctx.fillRect(0,H-96,W,96);ctx.fillStyle=ORO;ctx.fillRect(0,H-96,W,6);
+  ctx.fillStyle="#fff";ctx.font=`700 26px ${F}`;ctx.textAlign="center";ctx.fillText("¡Bienvenidos a la casa de Dios!",W/2,H-50);
+  ctx.fillStyle="rgba(255,255,255,.7)";ctx.font=`400 20px ${F}`;ctx.fillText(CONFIG.iglesia,W/2,H-20);ctx.textAlign="left";
   return cv;
 }
 function nombreArchivo(ext){return `Programa_${PDATE}.${ext}`}
