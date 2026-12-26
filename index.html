@@ -1028,9 +1028,12 @@ function pdfDeCanvas(cv){const u=cv.toDataURL("image/jpeg",0.92),bin=atob(u.spli
   const xr=off;let x="xref\n0 6\n0000000000 65535 f \n";for(let n=1;n<=5;n++)x+=String(offs[n]).padStart(10,"0")+" 00000 n \n";
   push(enc(x+"trailer\n<< /Size 6 /Root 1 0 R >>\nstartxref\n"+xr+"\n%%EOF"));return new Blob(parts,{type:"application/pdf"})}
 function cargarJsPDF(){if(window.jspdf)return Promise.resolve();return new Promise((res,rej)=>{const s=document.createElement("script");s.src="https://cdn.jsdelivr.net/npm/jspdf@2.5.1/dist/jspdf.umd.min.js";s.onload=res;s.onerror=rej;document.head.appendChild(s)})}
-function mostrar(blob,nombre,png,accion){
+async function mostrar(blob,nombre,png,accion){
   PREV_BLOB=blob;PREV_NAME=nombre;
   const pdf=nombre.endsWith(".pdf");
+  if(accion==="download"){descargar();return}
+  if(accion==="share"){const file=new File([blob],nombre,{type:blob.type});
+    try{if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:nombre});return}}catch(e){if(e.name==="AbortError")return}}
   $("#prev").innerHTML=`<div class="img"><img src="${png}" alt="Programa"></div><p>${pdf?"Tu PDF está listo.":"Tu imagen está lista."}</p>${accion==="share"?`<button class="btn wa" onclick="compartirArchivo()">${svg("wa")}Compartir por WhatsApp</button>`:`<button class="btn main" onclick="descargar()">${svg(pdf?"pdf":"img")}Descargar ${pdf?"PDF":"imagen"}</button>`}<button class="btn sec" onclick="$('#prev').classList.remove('on')">Cerrar</button>`;
   $("#prev").classList.add("on");
 }
@@ -1041,8 +1044,8 @@ async function compartirArchivo(){
 }
 function descargar(){
   const u=URL.createObjectURL(PREV_BLOB);const a=document.createElement("a");a.href=u;a.download=PREV_NAME;document.body.appendChild(a);a.click();a.remove();
-  setTimeout(()=>{try{window.open(u,"_blank")}catch(e){}},400);
-  toast("Si no se descargó, mantén presionada la imagen para guardarla");
+  setTimeout(()=>URL.revokeObjectURL(u),60000);
+  toast("Listo, revisa tus descargas");
 }
 
 /* ===== Menú principal ===== */
