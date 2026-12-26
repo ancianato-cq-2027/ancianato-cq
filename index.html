@@ -27,7 +27,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <style>
-.hoyc{display:block;width:100%;text-align:left;border:0;background:#16324F;color:#fff;border-radius:22px;padding:18px 20px;margin:0 0 16px;font:inherit;box-shadow:0 6px 18px rgba(22,50,79,.18);cursor:pointer}.hoyc small{display:block;color:#E3B64A;font-weight:800;letter-spacing:.08em;font-size:15px}.hoyc b{display:block;font-size:27px;margin:4px 0 6px}.hoyc em{display:block;color:#F1D58A;font-style:normal;font-weight:700;margin-bottom:6px}.hoyc .hl{font-size:19px;padding:3px 0}.hoyc .hl span{display:block;color:rgba(255,255,255,.7);font-size:16px}.hoyc .hl i{color:rgba(255,255,255,.55)}.hoyc .hver{margin-top:12px;background:#C79A2B;color:#16324F;border-radius:14px;padding:12px 14px;font-weight:800;font-size:19px;display:flex;justify-content:space-between;align-items:center}.hoyc .hver svg{width:22px;height:22px}#undo{position:fixed;left:12px;right:12px;bottom:96px;background:#1B2733;color:#fff;border-radius:16px;padding:12px 14px 12px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18px;z-index:60;transform:translateY(160%);transition:transform .25s}#undo.on{transform:none}#undo button{background:#C79A2B;color:#16324F;border:0;border-radius:12px;padding:10px 16px;font-weight:800;font-size:18px}
+.hoyc{display:block;width:100%;text-align:left;border:0;background:#fff;color:#1B2733;border-radius:22px;padding:16px 18px 16px 22px;margin:0 0 16px;font:inherit;box-shadow:0 4px 16px rgba(22,50,79,.10);cursor:pointer;position:relative;overflow:hidden}.hoyc:before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:#C79A2B}.hoyc small{display:inline-block;background:#FBF3DF;color:#8A6512;font-weight:800;letter-spacing:.06em;font-size:14px;padding:4px 10px;border-radius:20px}.hoyc b{display:block;font-size:25px;color:#16324F;margin:8px 0 4px}.hoyc em{display:block;color:#8A6512;font-style:normal;font-weight:700;font-size:17px;margin-bottom:6px}.hoyc .hl{font-size:19px;font-weight:700;color:#1B2733;padding:6px 0;border-top:1px solid #EEF1F4}.hoyc .hl span{display:block;color:#7A8794;font-size:14px;font-weight:600}.hoyc .hl i{color:#9AA5B1;font-weight:500}.hoyc .hver{margin-top:10px;background:#E8EFF6;color:#16324F;border-radius:14px;padding:12px 14px;font-weight:800;font-size:18px;display:flex;justify-content:space-between;align-items:center}.hoyc .hver svg{width:22px;height:22px}#undo{position:fixed;left:12px;right:12px;bottom:96px;background:#1B2733;color:#fff;border-radius:16px;padding:12px 14px 12px 18px;display:flex;justify-content:space-between;align-items:center;font-size:18px;z-index:60;transform:translateY(160%);transition:transform .25s}#undo.on{transform:none}#undo button{background:#C79A2B;color:#16324F;border:0;border-radius:12px;padding:10px 16px;font-weight:800;font-size:18px}
 
 .part{-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}.part.arr{background:#FFF7E0!important;box-shadow:0 10px 28px rgba(0,0,0,.22);transform:scale(1.02);position:relative;z-index:5;border-radius:14px}
 
@@ -849,7 +849,6 @@ function renderProg(){
   let h=`<div class="lbl2 noprint">Toca el día que quieres ver</div><div class="pick dias noprint" id="pick">${L.map(s=>{const d=dt(s["Fecha"]);return `<button class="${s["Fecha"]===PDATE?"on":""}" onclick="PDATE='${s["Fecha"]}';render()"><small>${s["Día"].slice(0,3).toLowerCase()}</small><b>${d.getDate()}</b>${MES3[d.getMonth()]}</button>`}).join("")}</div>`;
   h+=`<div class="hero"><small>${esc(p.tpl||c["Día"])}${c["Fecha"]===hoyISO()?" · HOY":""}</small><h2>${esc(c["Día"])} ${fd(PDATE)}</h2>${c["Actividad especial"]?`<div>★ ${esc(c["Actividad especial"])}</div>`:""}${fin!=null&&hs[0]!=null?`<div>Horario: <b>${fmtHora(hs[0])} – ${fmtHora(fin)}</b></div>`:""}</div>`;
   const evs=(DATA.calendario||[]).filter(e=>e["Fecha"]===PDATE||(e["Hasta"]&&e["Fecha"]<=PDATE&&e["Hasta"]>=PDATE));
-  if(evs.length) h+=`<div class="aviso"><b>También este día:</b><br>${evs.map(e=>"• "+esc(e["Actividad"])).join("<br>")}</div>`;
   h+=`<div class="day ${c["Día"]==="Sábado"?"sab":""}">`;
   for(const f of F.filter(f=>f!=="Plataforma"&&(!SAB_ONLY.includes(f)||c["Día"]==="Sábado"))){const v=c[f];
     h+=`<div class="row" onclick="edit('${PDATE}','${f}')"><div class="ico">${svg(ICO[f])}</div><div class="tx"><div class="k">${LBL[f]}</div><div class="v ${v?"":"vacio"}">${v?esc(v):VACIO}</div></div><div class="mas">${svg(v?"pen":"plus")}</div></div>`}
@@ -1058,9 +1057,10 @@ function proximos(nombre){
   return out.sort((a,b)=>a.f<b.f?-1:1);
 }
 function renderMenu(){
-  let h=installTip()+hoyCard();
+  let h=installTip();
   if(YO){const n=proximos(YO)[0];const dp=deptosDe(YO);h+=`<div class="hola" onclick="elegirYo()" style="cursor:pointer"><span>Hola,</span><b>${esc(YO)}</b>${n?`<p>Tu próximo turno: <strong>${esc(n.tipo)}</strong> · ${esc(n.txt)}</p>`:`<p>No tienes turnos pendientes.</p>`}${dp.length?`<p>Tu departamento: <strong>${esc(dp.join(" y "))}</strong></p>`:""}</div>`}
   else h+=`<button class="hola quien" onclick="goTab('yo')"><b>¿Qué anciano eres tú?</b><p>Toca aquí y escoge tu nombre para ver tus turnos.</p></button>`;
+  h+=hoyCard();
   h+=MENU.map(([k,ic,t,sub])=>`<button class="mbtn" onclick="goTab('${k}')"><div class="mi">${svg(ic)}</div><div class="mt"><b>${t}</b><span>${sub}</span></div><div class="ma">${svg("right")}</div></button>`).join("");
   h+=`<p class="status">${lastSync?"Al día · "+lastSync.toLocaleTimeString("es-DO",{hour:"numeric",minute:"2-digit"}):""}</p>`;
   $("#main").innerHTML=h;
