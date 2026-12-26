@@ -27,6 +27,8 @@
 <link href="https://fonts.googleapis.com/css2?family=Noto+Sans:wght@400;600;700;800&display=swap" rel="stylesheet">
 <script src="config.js"></script>
 <style>
+.minu{display:flex;gap:10px;align-items:center}.minu input{text-align:center;font-size:26px;font-weight:800;flex:1}.minu button{width:64px;height:56px;border-radius:14px;border:0;background:#E8EFF6;color:#16324F;font-size:32px;font-weight:800}.masop{margin:14px 0 4px}.masop summary{color:#24507A;font-weight:700;font-size:18px;padding:8px 0;cursor:pointer}.tocahint{color:#5F6E7C;font-size:17px;margin:4px 2px 10px}
+
 @font-face{font-family:"Noto Sans";font-weight:400;font-display:swap;src:url(noto-400.woff2) format("woff2")}
 @font-face{font-family:"Noto Sans";font-weight:600;font-display:swap;src:url(noto-600.woff2) format("woff2")}
 @font-face{font-family:"Noto Sans";font-weight:700;font-display:swap;src:url(noto-700.woff2) format("woff2")}
@@ -853,7 +855,7 @@ function renderProg(){
   h+=`<div class="lbl2 noprint">Tipo de programa</div><select class="big noprint" onchange="cambiarTpl(this.value)">${tplNames().map(t=>`<option ${t===p.tpl?"selected":""}>${esc(t)}</option>`).join("")}</select>`;
   if(!p.saved) h+=`<div class="aviso noprint">Todavía no hay programa guardado para este día. Abajo se ve la plantilla «${esc(p.tpl)}»: toca cualquier parte para asignarla y queda guardado.</div>`;
   if(!p.rows.length) h+=vacioHTML("Todavía no hay nada para mostrar","Esta plantilla no tiene partes. Agrega la primera.");
-  else{ h+=`<div class="card">`; let blk="";
+  else{ h+=`<p class="tocahint noprint">Toca cualquier parte para cambiar quién la hace o los minutos.</p><div class="card">`; let blk="";
     p.rows.forEach((x,i)=>{if(x.Bloque&&x.Bloque!==blk){h+=`<div class="blk">${esc(x.Bloque)}</div>`;blk=x.Bloque}
       h+=`<div class="part" onclick="editPart(${i})"><div class="hora">${hs[i]!=null?fmtHora(hs[i]).replace(" ","<small>")+"</small>":"—"}</div><div class="p"><b>${esc(x.Parte)}</b><span class="${quienTxt(x)?"":"vacio"}">${quienTxt(x)?esc(quienTxt(x)):"Por asignar"}</span></div><div class="mas" style="color:var(--denim2)">${svg(quienTxt(x)?"pen":"plus")}</div></div>`});
     h+=`</div>`;}
@@ -877,21 +879,21 @@ async function cambiarTpl(t){
 }
 function editPart(i){
   const p=progOf(PDATE); const x=i<0?{Bloque:(p.rows[p.rows.length-1]||{}).Bloque||"",Hora:"",Minutos:"5",Parte:"",Responsable:""}:p.rows[i];
-  EDIT=i;
-  openSheet(`<h3>${i<0?"Agregar una parte":esc(x.Parte)}</h3><p class="sub">${esc(culto(PDATE)["Día"])} ${fd(PDATE)}</p>
-  ${x._k?`<label>${ROL[x._k]} (sale en todos lados)</label><input id="eq" value="${esc(x._quien)}" placeholder="Nombre" autocomplete="off"><label>¿Quién lo anuncia? (opcional)</label>`:`<label>¿Quién lo hace?</label>`}<input id="er" value="${esc(x.Responsable)}" placeholder="Nombre o ministerio" autocomplete="off">
-  <div class="chips">${names().map(n=>`<button onclick="$('#er').value=this.textContent">${esc(n)}</button>`).join("")}</div>
-  <label>Parte del programa</label><input id="ep" value="${esc(x.Parte)}" placeholder="Ej.: Música especial" autocomplete="off">
-  <div class="fila2"><div><label>Hora (opcional)</label><input id="eh" value="${esc(x.Hora)}" placeholder="Ej.: 10:55" autocomplete="off"></div><div><label>Minutos</label><input id="em" value="${esc(x.Minutos)}" inputmode="numeric" autocomplete="off"></div></div>
-  <label>Sección</label><input id="eb" value="${esc(x.Bloque)}" placeholder="Ej.: Culto Divino" autocomplete="off">
+  EDIT=i; const nueva=i<0;
+  const mas=`<label>Nombre de la parte</label><input id="ep" value="${esc(x.Parte)}" placeholder="Ej.: Bautismo" autocomplete="off">
+    <div class="fila2"><div><label>Hora fija (opcional)</label><input id="eh" value="${esc(x.Hora)}" placeholder="Ej.: 10:55" autocomplete="off"></div><div><label>Sección</label><input id="eb" value="${esc(x.Bloque)}" placeholder="Culto Divino" autocomplete="off"></div></div>
+    ${nueva?"":`<div class="ops"><button onclick="moverParte(-1)">${svg("up")} Subir</button><button onclick="moverParte(1)">${svg("down")} Bajar</button><button class="del" onclick="borrarParte()">Quitar</button></div>`}`;
+  openSheet(`<h3>${nueva?"Agregar una parte":esc(x.Parte)}</h3>
+  ${x._k?`<label>${ROL[x._k]}</label><input id="eq" value="${esc(x._quien)}" placeholder="Nombre" autocomplete="off"><label>Lo anuncia (opcional)</label>`:`<label>¿Quién lo hace?</label>`}<input id="er" value="${esc(x.Responsable)}" placeholder="Nombre" autocomplete="off">
+  <label>Minutos</label><div class="minu"><button type="button" onclick="const e=$('#em');e.value=Math.max(0,(+e.value||0)-1)">−</button><input id="em" value="${esc(x.Minutos)}" inputmode="numeric" autocomplete="off"><button type="button" onclick="const e=$('#em');e.value=(+e.value||0)+1">+</button></div>
+  ${nueva?mas:`<details class="masop"><summary>Más opciones</summary>${mas}</details>`}
   <button class="btn main" onclick="savePart()">Guardar</button>
-  ${i>=0?`<div class="ops"><button onclick="moverParte(-1)">${svg("up")} Subir</button><button onclick="moverParte(1)">${svg("down")} Bajar</button><button class="del" onclick="borrarParte()">Quitar</button></div>`:""}
   <button class="btn sec" onclick="closeSheet()">Cancelar</button>`);
 }
 function savePart(){
   const p=progOf(PDATE); const rows=p.rows.map(r=>({...r}));
   const v={Responsable:$("#er").value.trim(),Parte:$("#ep").value.trim()||"Parte",Hora:$("#eh").value.trim(),Minutos:$("#em").value.trim(),Bloque:$("#eb").value.trim()};
-  if(EDIT<0) rows.push({...v,Notas:""}); else rows[EDIT]={...rows[EDIT],...v};
+  if(EDIT<0) rows.push({...v,Notas:""}); else{const antes=rows[EDIT].Minutos;rows[EDIT]={...rows[EDIT],...v};if(String(antes)!==String(v.Minutos))rows.forEach((r,k)=>{if(k>EDIT)r.Hora=""})}
   const k=campoDe(v),c=culto(PDATE)||{},fecha=PDATE,q=$("#eq")?$("#eq").value.trim():null;
   rows.forEach(r=>{delete r._k;delete r._quien});
   closeSheet(); guardarProg(p.tpl,rows).then(()=>{if(k&&q!==null&&q!==(c[k]||""))saveField(fecha,k,q)});
