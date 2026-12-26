@@ -1173,18 +1173,7 @@ pintarEstado();
 
 
 
-/* ===== Encargados: solo ellos pueden cambiar cosas ===== */
-let EDITOR=(()=>{try{return localStorage.getItem("cq_editor")==="1"}catch(e){return false}})();
-const CLAVE_ED=String(window.CLAVE_EDITOR||"CQ2027").trim().toUpperCase();
-async function esEditor(){
-  if(EDITOR)return true;
-  const v=await pedir("Solo los encargados pueden cambiar esto","Si eres encargado, escribe tu código:",true);
-  if(!v)return false;
-  if(v.trim().toUpperCase()===CLAVE_ED){EDITOR=true;try{localStorage.setItem("cq_editor","1")}catch(e){};toast("Listo, ya puedes hacer cambios");return true}
-  toast("Ese código no es correcto");return false;
-}
-["edit","editPart","editSem","editarEvento","nuevoCulto"].forEach(n=>{const f=window[n];if(typeof f!=="function")return;window[n]=async function(...a){if(await esEditor())return f.apply(this,a)}});
-
+let EDITOR=true;
 /* ===== Deshacer ===== */
 let UNDO=[],UNDO_T=null,UNDOING=false;
 function ofrecerDeshacer(fn){if(UNDOING)return;UNDO.push(fn);let u=$("#undo");
