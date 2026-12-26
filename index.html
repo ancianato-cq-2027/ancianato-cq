@@ -639,13 +639,13 @@ $("#btnSync").innerHTML=svg("sync");
 const MENU=[
  ["semana","cal","Programa de la semana","Quién dirige, predica y canta cada día"],
  ["programa","list","Programa del día","Orden del culto con horas · imagen y PDF"],
- ["reporte","share","Reporte semanal","Imagen para la junta y los ancianos (lunes)"],
  ["ancianos","people","Itinerario de ancianos","Las parejas del año, mes por mes"],
  ["tesoreria","coin","Itinerario de tesorería","Quién acompaña la tesorería cada sábado"],
  ["calendario","star","Calendario de actividades","Asociación e iglesia: Santa Cena, juntas, campañas"],
  ["yo","user","Mis turnos","Solo lo tuyo: escoge tu nombre"],
  ["visitas","home","Mis visitas","Los hermanos que te toca visitar"],
  ["deptos","group","Departamentos","El departamento que acompaña cada anciano"],
+ ["reporte","share","Reporte semanal","Imagen para la junta y los ancianos (lunes)"],
  ["revisar","check","Revisar pendientes","Lo que falta o está mal"]];
 let LOGO=null;
 function setLogo(src){if(!src)return;const im=new Image();im.onload=()=>{if(im.naturalWidth>1){LOGO=im;const m=$("#mark");m.innerHTML="";m.appendChild(im.cloneNode())}};im.src=src}
@@ -734,7 +734,7 @@ function defaultTpl(c){
 function savedProg(f){return DATA.programas.filter(x=>x["Fecha"]===f).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0))}
 function tplRows(name){return DATA.plantillas.filter(t=>t["Plantilla"]===name).sort((a,b)=>(+a["Orden"]||0)-(+b["Orden"]||0)).map(t=>({Bloque:t["Bloque"]||"",Hora:t["Hora"]||"",Minutos:t["Minutos"]||"",Parte:t["Parte"]||"",Responsable:"",Notas:""}))}
 /* Responsables fijos: dedicaciones a los ancianos de turno; oración por las familias a anciano de turno y Hogar y Familia */
-function autoResp(rows,f){const c=culto(f)||{};const t=c["Anciano de turno"]||"Ancianos de turno";return rows.map(r=>{if(r.Responsable)return r;if(/dedicaci/i.test(r.Parte))return {...r,Responsable:t};if(/familias/i.test(r.Parte)&&/oraci/i.test(r.Parte))return {...r,Responsable:t+" y Hogar y Familia"};return r})}
+function autoResp(rows,f){const c=culto(f)||{};const t=c["Anciano de turno"]||"Ancianos de turno";return rows.map(r=>{if(r.Responsable)return r;if(/dedicaci/i.test(r.Parte))return {...r,Responsable:t};if(/familias/i.test(r.Parte)&&/oraci/i.test(r.Parte))return {...r,Responsable:t+" y Hogar y Familia"};if(/diezmo/i.test(r.Parte))return {...r,Responsable:"Ministerio de Adoración · Audiovisuales (video)"};return r})}
 function progOf(f){
   const s=savedProg(f); const c=culto(f)||{};
   if(s.length) return {tpl:s[0]["Plantilla"]||defaultTpl(c),rows:s.map(x=>({Bloque:x["Bloque"]||"",Hora:x["Hora"]||"",Minutos:x["Minutos"]||"",Parte:x["Parte"]||"",Responsable:x["Responsable"]||"",Notas:x["Notas"]||""})),saved:true};
@@ -895,6 +895,7 @@ function progText(){
   let blk=""; p.rows.forEach((x,i)=>{if(x.Bloque&&x.Bloque!==blk){t+=`\n*${x.Bloque}*\n`;blk=x.Bloque} t+=`${hs[i]!=null?fmtHora(hs[i])+" · ":""}${x.Parte}: ${x.Responsable||"por asignar"}\n`});
   if(c["Anciano de turno"]) t+=`\nDirigen: ${c["Anciano de turno"]}`;
   if(c["Tesorería"]) t+=`\nTesorería: ${c["Tesorería"]}`;
+  if(c["Logística"]) t+=`\nLogística: ${c["Logística"]}`;
   return t;
 }
 
@@ -908,7 +909,7 @@ async function dibujar(){
   const DEN="#16324F",DEN2="#24507A",ORO="#C79A2B",TIN="#1B2733",SUA="#5F6E7C",LIN="#E4E7EB",CIE="#E8EFF6",PAP="#F5F3EE";
   const cv=document.createElement("canvas"),ctx=cv.getContext("2d");
   // datos del día (solo los que tienen algo)
-  const info=[["Ancianos de turno",c["Anciano de turno"]],["Predica",c["Predicador"]],["Canta",c["Canta (música especial)"]],["Tesorería",c["Día"]==="Sábado"?c["Tesorería"]:""],["Plataforma",c["Plataforma"]],["Logística",c["Día"]==="Sábado"?c["Logística"]:""],["Alabanza",c["Alabanza"]]].filter(x=>x[1]);
+  const info=[["Ancianos de turno",c["Anciano de turno"]],["Predica",c["Predicador"]],["Canta",c["Canta (música especial)"]],["Tesorería",c["Día"]==="Sábado"?(c["Tesorería"]||"Por asignar"):""],["Plataforma",c["Plataforma"]],["Logística",c["Día"]==="Sábado"?(c["Logística"]||"Por asignar"):""],["Alabanza",c["Alabanza"]]].filter(x=>x[1]);
   // medir partes
   const colT=150,colX=M+colT+28,colW=W-colX-M-20;
   const items=[];let blk="";
