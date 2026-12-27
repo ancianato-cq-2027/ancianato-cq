@@ -749,8 +749,8 @@ function campoDe(r){const p=r.Parte||"",b=r.Bloque||"";
   if(/^anuncios/i.test(p))return "Anuncios";
   return null}
 function vincular(rows,f){const c=culto(f)||{};return rows.map(r=>{const k=campoDe(r);return k?{...r,_k:k,_quien:c[k]||""}:r})}
-const ROL={"Predicador":"Predica","Canta (música especial)":"Canta","Rincón infantil":"Lo da","Anuncios":"Da los anuncios"};
-function quienTxt(x){if(!x._k)return x.Responsable||"";const a=x._quien?ROL[x._k]+": "+x._quien:"";const b=x.Responsable?"Anuncia: "+x.Responsable:"";return [a,b].filter(Boolean).join(" · ")}
+const ROL={"Predicador":"Predica","Canta (música especial)":"Canta","Rincón infantil":"¿Quién lo da?","Anuncios":"¿Quién da los anuncios?"};
+function quienTxt(x){if(!x._k)return x.Responsable||"";const a=x._quien?((x._k==="Rincón infantil"||x._k==="Anuncios")?x._quien:ROL[x._k]+": "+x._quien):"";const b=x.Responsable?"Anuncia: "+x.Responsable:"";return [a,b].filter(Boolean).join(" · ")}
 function syncVinculos(){}
 function progOf(f){
   const s=savedProg(f); const c=culto(f)||{};
