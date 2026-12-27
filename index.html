@@ -565,8 +565,17 @@ async function guardarEvento(fila){
   DATA.calendario.sort((a,b)=>a["Fecha"]<b["Fecha"]?-1:1); CMES=d.Fecha.slice(0,7); render(); toast("Guardando…");
   try{const r=await api({type:"evento",fila,datos:d});toast(r.queued?"Guardado en el teléfono; se enviará al volver la señal":"Guardado ✓")}catch(e){toast(e.message==="clave"?"No se guardó: falta la clave":"No se pudo guardar: "+e.message)}
 }
-async function borrarEvento(fila){if(!await pedir("¿Quitar esta actividad?","Se borrará del calendario.",false))return;closeSheet();DATA.calendario=DATA.calendario.filter(x=>x._fila!==fila);render();
-  try{await api({type:"evento",accion:"borrar",fila});toast("Quitada ✓")}catch(e){toast("No se pudo quitar: "+e.message)}}
+async function borrarEvento(fila){if(!await pedir("¿Quitar esta actividad?","Se borrará del calendario y de los programas.",false))return;closeSheet();
+  const ev=(DATA.calendario||[]).find(x=>x._fila===fila);DATA.calendario=DATA.calendario.filter(x=>x._fila!==fila);render();
+  try{await api({type:"evento",accion:"borrar",fila});if(ev)await limpiarActividad(ev);toast("Quitada ✓")}catch(e){toast("No se pudo quitar: "+e.message)}}
+/* Al quitar una actividad del calendario, se quita también de la "Actividad especial" de esos días */
+function palabras(s){return (String(s||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().match(/[a-z0-9]{4,}/g)||[])}
+function pareceDe(seg,ev){const w=palabras(seg);if(!w.length)return false;const E=new Set(palabras(ev["Actividad"]));const n=w.filter(x=>E.has(x)).length;return n/w.length>=0.6}
+async function limpiarActividad(ev){const d1=ev["Fecha"],d2=ev["Hasta"]||ev["Fecha"];
+  for(const c of DATA.cultos){if(c["Fecha"]<d1||c["Fecha"]>d2||!c["Actividad especial"])continue;
+    const seg=c["Actividad especial"].split(" · "),q=seg.filter(x=>!pareceDe(x,ev));
+    if(q.length!==seg.length){c["Actividad especial"]=q.join(" · ");try{await api({type:"culto",fecha:c["Fecha"],field:"Actividad especial",value:c["Actividad especial"]})}catch(e){}}}
+  render()}
 
 /* ===== Departamentos ===== */
 function deptosDe(n){return (DATA.departamentos||[]).filter(d=>(d["Anciano"]||"").includes(n)).map(d=>d["Departamento"])}
